@@ -1,0 +1,4 @@
+[Icon Theme]
+Name=Bloodicons-cursor
+Comment=Blood red mouse cursors with an off-white rim
+Inherits=Adwaita,breeze_cursors,DMZ-White,hicolor
