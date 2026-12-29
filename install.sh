@@ -333,7 +333,7 @@ remove_icons() {
 
 # ---- wallpaper --------------------------------------------------------------
 
-WALLS="$DATA/backgrounds/bloodicons"
+WALLS="$DATA/backgrounds/bloodskin"
 WALLPAPERS="blood-drop blood-drip blood-moon blood-still"
 wallpaper=   # the one to switch to: blood-drop, or the one of ours that is already on
 
@@ -352,7 +352,7 @@ file_uri() {
 
 # So that the wallpaper pickers of GNOME and MATE list them.
 wallpaper_list() {
-    local file="$DATA/$1-background-properties/bloodicons.xml" name words path
+    local file="$DATA/$1-background-properties/bloodskin.xml" name words path
     mkdir -p "${file%/*}"
     {
         echo '<?xml version="1.0" encoding="UTF-8"?>'
@@ -377,7 +377,7 @@ wallpaper_list() {
 
 # KDE wants a folder for each. It skips links that lead out of that folder, so this is the same file under a second name.
 wallpaper_package() {
-    local folder="$DATA/wallpapers/bloodicons-$1" words
+    local folder="$DATA/wallpapers/bloodskin-$1" words
     read -ra words <<< "${1//-/ }"
     mkdir -p "$folder/contents/images"
     ln -f "$WALLS/$1.png" "$folder/contents/images/3840x2160.png" 2>/dev/null ||
@@ -386,8 +386,8 @@ wallpaper_package() {
 {
     "KPackageStructure": "Wallpaper/Images",
     "KPlugin": {
-        "Authors": [{ "Name": "Bloodicons" }],
-        "Id": "bloodicons-$1",
+        "Authors": [{ "Name": "Bloodskin" }],
+        "Id": "bloodskin-$1",
         "License": "MIT",
         "Name": "${words[*]^}"
     }
@@ -535,13 +535,13 @@ remove_wallpaper() {
     while read -r where key; do
         if [ -n "$key" ] && wallpaper_is_mine "$(wallpaper_get "$where" "$key")"; then wallpaper_restore "$where" "$key" ''; fi
     done <<< "$(wallpaper_keys)"
-    if grep -qsF -e "$WALLS/" -e "$DATA/wallpapers/bloodicons-" "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then left=yes; fi
+    if grep -qsF -e "$WALLS/" -e "$DATA/wallpapers/bloodskin-" "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then left=yes; fi
 
     for name in $WALLPAPERS; do
         rm -f "$WALLS/$name.png"
-        rm -rf "${DATA:?}/wallpapers/bloodicons-$name"
+        rm -rf "${DATA:?}/wallpapers/bloodskin-$name"
     done
-    rm -f "$DATA/gnome-background-properties/bloodicons.xml" "$DATA/mate-background-properties/bloodicons.xml"
+    rm -f "$DATA/gnome-background-properties/bloodskin.xml" "$DATA/mate-background-properties/bloodskin.xml"
     for file in "$WALLS" "$DATA/backgrounds" "$DATA/wallpapers" "$DATA/gnome-background-properties" "$DATA/mate-background-properties"; do
         rmdir "$file" 2>/dev/null || true
     done

@@ -64,16 +64,16 @@ Four wallpapers at 3840 x 2160, drawn like the icons: torn paper in near-black a
 
 ```bash
 # install them and switch to blood-drop
-curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodicons/main/install.sh | bash -s -- --apply=wallpaper
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=wallpaper
 
 # or to another one: blood-drip, blood-moon, blood-still
-curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodicons/main/install.sh | bash -s -- --apply=wallpaper --wallpaper=blood-moon
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=wallpaper --wallpaper=blood-moon
 
 # remove them
-curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodicons/main/install.sh | bash -s -- --uninstall=wallpaper
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --uninstall=wallpaper
 ```
 
-- They go into `~/.local/share/backgrounds/bloodicons`. The wallpaper settings of GNOME, KDE and MATE list them. In XFCE and Cinnamon, add that folder.
+- They go into `~/.local/share/backgrounds/bloodskin`. The wallpaper settings of GNOME, KDE and MATE list them. In XFCE and Cinnamon, add that folder.
 - `--apply=wallpaper` works on GNOME, KDE, XFCE, Cinnamon and MATE. On other desktops, pick the file yourself.
 - Removing them brings back the wallpaper you had, but not on KDE: there you pick another one yourself.
 - The main shapes stay in view on 16:10, 3:2 and 21:9 screens.

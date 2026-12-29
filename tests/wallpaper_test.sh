@@ -3,22 +3,22 @@
 # GNOME, MATE and Cinnamon go through the real gsettings, XFCE through the real xfconf-query when it is there, KDE through a stand-in.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [ -z "${BLOODICONS_TEST_BOX:-}" ]; then
+if [ -z "${BLOODSKIN_TEST_BOX:-}" ]; then
     for tool in dbus-run-session gsettings glib-compile-schemas; do
         command -v "$tool" > /dev/null || { echo "skipped: $tool is missing"; exit 0; }
     done
     box="$(mktemp -d)"
     trap 'rm -rf "${box:?}"' EXIT
     mkdir -m 700 "$box/run"
-    env -u XDG_CONFIG_HOME -u XDG_CURRENT_DESKTOP BLOODICONS_TEST_BOX="$box" HOME="$box/a home & more" \
+    env -u XDG_CONFIG_HOME -u XDG_CURRENT_DESKTOP BLOODSKIN_TEST_BOX="$box" HOME="$box/a home & more" \
         XDG_DATA_HOME="$box/a home & more/.local/share" XDG_CACHE_HOME="$box/cache" XDG_RUNTIME_DIR="$box/run" \
         PATH="$box/bin:$PATH" GSETTINGS_BACKEND=dconf GSETTINGS_SCHEMA_DIR="$box/schemas" dbus-run-session -- bash "$0"
     exit
 fi
 
-box="$BLOODICONS_TEST_BOX"
-walls="$XDG_DATA_HOME/backgrounds/bloodicons"
-uri="file://$box/a%20home%20%26%20more/.local/share/backgrounds/bloodicons"
+box="$BLOODSKIN_TEST_BOX"
+walls="$XDG_DATA_HOME/backgrounds/bloodskin"
+uri="file://$box/a%20home%20%26%20more/.local/share/backgrounds/bloodskin"
 mkdir -p "$HOME" "$box/schemas" "$box/bin"
 ok() { if eval "$1"; then echo "ok   $2"; else echo "FAIL $2"; exit 1; fi; }
 run() { "$here/install.sh" "$@" > "$box/out" 2>&1; }
@@ -39,7 +39,7 @@ glib-compile-schemas "$box/schemas"
 # ---- files
 run --only=wallpaper
 ok '[ "$(ls "$walls" | xargs)" = "blood-drip.png blood-drop.png blood-moon.png blood-still.png" ]' "install: four wallpapers"
-ok '[ -f "$XDG_DATA_HOME/wallpapers/bloodicons-blood-moon/contents/images/3840x2160.png" ]' "install: KDE packages"
+ok '[ -f "$XDG_DATA_HOME/wallpapers/bloodskin-blood-moon/contents/images/3840x2160.png" ]' "install: KDE packages"
 ok '[ -z "$(find "$XDG_DATA_HOME/wallpapers" -type l)" ]' "install: no links that KDE would skip"
 if command -v python3 > /dev/null; then
     ok 'python3 -I -c "import json, sys; [json.load(open(f)) for f in sys.argv[1:]]" "$XDG_DATA_HOME"/wallpapers/*/metadata.json' "install: KDE metadata is valid"
@@ -48,7 +48,7 @@ import os, sys, xml.dom.minidom as m
 for f in sys.argv[1:]:
     names = [n.firstChild.data for n in m.parse(f).getElementsByTagName(\"filename\")]
     assert len(names) == 4 and all(map(os.path.isfile, names)), names
-" "$XDG_DATA_HOME"/{gnome,mate}-background-properties/bloodicons.xml' "install: the picker lists are valid and lead to the files"
+" "$XDG_DATA_HOME"/{gnome,mate}-background-properties/bloodskin.xml' "install: the picker lists are valid and lead to the files"
 fi
 ok '! run --only=wallpaper --wallpaper=blood-bath && grep -q "blood-drop blood-drip blood-moon blood-still" "$box/out"' "an unknown wallpaper is refused, with the list"
 run --uninstall=wallpaper
@@ -76,7 +76,7 @@ round() {   # DESKTOP SCHEMA KEY OUR_PREFIX THEIRS
     ok '[ "$($get $key)" = "'\''$ours/blood-moon.png'\''" ]' "$1: so does --apply without a name"
     run --uninstall=wallpaper
     ok '[ "$($get $key)" = "'\''$theirs'\''" ] && [ "$($get picture-options)" = "'\''stretched'\''" ]' "$1: uninstall puts the old one back"
-    ok '[ ! -e "$XDG_DATA_HOME/bloodicons" ]' "$1: uninstall forgets what it kept"
+    ok '[ ! -e "$XDG_DATA_HOME/bloodskin" ]' "$1: uninstall forgets what it kept"
     run --apply=wallpaper
     gsettings set "$2" "$key" "${theirs/old/new}"
     run --uninstall=wallpaper
