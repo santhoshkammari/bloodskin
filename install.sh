@@ -1312,7 +1312,7 @@ chrome_steps() {
     echo "  2. Turn on Developer mode, at the top right"
     echo "  3. Click Load unpacked, press Ctrl+L, type this folder and open it:"
     echo "     $(chrome_folder)"
-    echo "  4. Turn Developer mode off again if you like. Leave the folder where it is"
+    echo "  4. Leave Developer mode on and the folder where it is, or the theme may go away"
     for id in com.google.Chrome org.chromium.Chromium com.brave.Browser com.microsoft.Edge; do
         if [ -d "$FLATPAKS/$id" ]; then
             echo "  From Flatpak, let it see the folder first: flatpak override --user --filesystem=\"$(chrome_folder)\":ro $id"
