@@ -36,6 +36,11 @@ ok '[ -z "$(find "$theme" -xtype l)" ]' "--keep-logos leaves no broken links"
 "$here/install.sh" --cover-all > /dev/null
 ok '[ "$(readlink "$theme/small/apps/unknown-tool.svg")" = blood-office-suite.svg ] && grep -qx "Icon=unknown-tool" "$launchers/unknown-tool.desktop"' "--cover-all gives the rest a picture by category"
 ok '[ -z "$(find "$theme" -xtype l)" ]' "--cover-all leaves no broken links"
+ok '! "$here/install.sh" --only=nothing 2> /dev/null && ! "$here/install.sh" --only= 2> /dev/null' "an unknown part is refused"
+"$here/install.sh" --uninstall=icons > /dev/null
+ok '[ ! -e "$theme" ]' "--uninstall=icons removes the icons"
+"$here/install.sh" --only=icons > /dev/null
+ok '[ -e "$theme/index.theme" ]' "--only=icons installs the icons"
 "$here/install.sh" --uninstall > /dev/null
 ok '[ ! -e "$theme" ] && [ ! -e "$launchers/firefox_firefox.desktop" ] && [ ! -e "$XDG_DATA_HOME/bloodicons" ]' "uninstall removes what was added"
 ok 'cmp -s "$launchers/jetbrains-pycharm.desktop" "$box/before"' "uninstall puts edited launchers back"

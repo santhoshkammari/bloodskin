@@ -32,11 +32,16 @@ Put them after `bash -s --`, like `curl ... | bash -s -- --apply`.
 
 | Option | What it does |
 |---|---|
-| `--apply` | also switches the desktop to Bloodicons (GNOME, KDE, XFCE, Cinnamon, MATE) |
+| `--apply` | also switches the desktop to the icons (GNOME, KDE, XFCE, Cinnamon, MATE) |
+| `--apply=LIST` | installs and switches to just the parts you list, or `--apply=all` |
+| `--only=LIST` | installs just the parts you list, and switches nothing |
 | `--cover-all` | gives every other installed app a picture by its category |
 | `--keep-logos` | brand apps like Chrome and VS Code keep their own icons |
 | `--no-pinned` | leaves launchers with a fixed icon file alone |
 | `--uninstall` | removes everything the script added |
+| `--uninstall=LIST` | removes just the parts you list |
+
+LIST is part names with commas. The part so far is `icons`.
 
 **Launchers with a fixed icon file.** Snap apps (Firefox on Ubuntu) and JetBrains apps name an icon file in their launcher, so no icon theme can change them. The installer makes your own copy of such a launcher in `~/.local/share/applications`, or edits the one already there, so that it follows the theme. `--uninstall` puts them back.
 

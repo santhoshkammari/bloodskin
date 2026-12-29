@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Installs Bloodicons for this user. No sudo.
+# Installs Bloodicons for this user. No sudo. Your desktop stays as it is until you use --apply.
 #
 #   curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodicons/main/install.sh | bash
 #
 # Options go after "bash -s --":
-#   --apply        also switch the desktop to Bloodicons
-#   --keep-logos   brand apps (Chrome, VS Code, Slack ...) keep their own icons
-#   --cover-all    give every other installed app a picture by its category
-#   --no-pinned    leave launchers with a fixed icon file alone (Firefox from Snap, JetBrains ...)
-#   --uninstall    remove everything this script added
+#   --only=LIST       install just these parts, like --only=icons
+#   --apply           also switch the desktop to the icons
+#   --apply=LIST      install and switch to just these parts, --apply=all for everything
+#   --uninstall       remove everything this script added
+#   --uninstall=LIST  remove just these parts
+#
+# For the icons:
+#   --keep-logos      brand apps (Chrome, VS Code, Slack ...) keep their own icons
+#   --cover-all       give every other installed app a picture by its category
+#   --no-pinned       leave launchers with a fixed icon file alone (Firefox from Snap, JetBrains ...)
 set -euo pipefail
 
 REPO=santhoshkammari/bloodicons
@@ -20,8 +25,12 @@ LAUNCHERS="$DATA/applications"
 SYSTEM_LAUNCHERS="${BLOODICONS_SYSTEM_LAUNCHERS:-/var/lib/snapd/desktop/applications:/usr/local/share/applications:/usr/share/applications}"
 FLATPAK_LAUNCHERS="${BLOODICONS_FLATPAK_LAUNCHERS:-/var/lib/flatpak/exports/share/applications:$DATA/flatpak/exports/share/applications}"
 
-apply=no logos=no all=no pinned=yes remove=no
-work=
+# A part NAME is the functions install_NAME, apply_NAME, pick_NAME and remove_NAME below.
+PARTS="icons wallpaper cursor terminal"
+
+logos=no all=no pinned=yes
+work=   # a throwaway folder
+from=   # where the files to install are: the checkout this script is in, or the download in $work
 
 fail() { echo "bloodicons: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -62,19 +71,36 @@ parents() {
     esac
 }
 
+# Remembers what the desktop used before a part was switched on: keep_before NAME VALUE
+keep_before() {
+    if [ -e "$STATE/before-$1" ]; then return 0; fi
+    mkdir -p "$STATE"
+    printf '%s\n' "$2" > "$STATE/before-$1"
+}
+
+# Prints what keep_before kept, and forgets it. Fails when there is nothing.
+take_before() {
+    [ -f "$STATE/before-$1" ] || return 1
+    cat "$STATE/before-$1"
+    rm -f "$STATE/before-$1"
+}
+
 fetch() {
     local here=
     if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
     if [ -n "$here" ] && [ -f "$here/$NAME/index.theme" ]; then
-        cp -R "$here/$NAME" "$work/$NAME"
+        from="$here"
         return
     fi
     have curl || fail "curl is missing"
     have tar || fail "tar is missing"
-    echo "fetching the icons"
+    echo "fetching the files"
     curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$work" --strip-components=1
     [ -f "$work/$NAME/index.theme" ] || fail "the download has no icons in it, nothing installed"
+    from="$work"
 }
+
+# ---- icons ------------------------------------------------------------------
 
 drop_logos() {
     local icon style
@@ -215,7 +241,6 @@ repin() {
         while IFS= read -r link; do if [ -L "$link" ]; then rm -f "$link"; fi; done < "$STATE/links"
         rm -f "$STATE/links"
     fi
-    rmdir "$STATE" 2>/dev/null || true
 }
 
 remove_theme() {
@@ -224,7 +249,21 @@ remove_theme() {
     rm -rf "${THEME:?}"
 }
 
-switch() {
+install_icons() {
+    [ "$from" = "$work" ] || cp -R "$from/$NAME" "$work/$NAME"
+    sed -i "s/^Inherits=.*/Inherits=$(parents)/" "$work/$NAME/index.theme"
+    if [ "$logos" = yes ]; then drop_logos; fi
+    repin
+    remove_theme
+    mkdir -p "$DATA/icons"
+    mv "$work/$NAME" "$THEME"
+    if [ "$all" = yes ]; then cover_all; fi
+    if [ "$pinned" = yes ]; then unpin; fi
+    refresh
+    echo "icons: installed in $THEME"
+}
+
+apply_icons() {
     local tool
     case "$(desktop)" in
         kde)
@@ -237,9 +276,8 @@ switch() {
     esac
 }
 
-how_to_pick() {
-    echo
-    echo "Now pick $NAME:"
+pick_icons() {
+    echo "To use the icons, pick $NAME:"
     case "$(desktop)" in
         kde) echo "  System Settings > Colors & Themes > Icons" ;;
         xfce) echo "  Settings > Appearance > Icons" ;;
@@ -252,45 +290,75 @@ how_to_pick() {
     esac
 }
 
-uninstall() {
+remove_icons() {
     if have gsettings && [ "$(gsettings get "$(schema)" icon-theme 2>/dev/null)" = "'$NAME'" ]; then
         gsettings reset "$(schema)" icon-theme || true
     fi
     repin
     remove_theme
     refresh
-    echo "$NAME is removed"
+    echo "icons: removed"
+}
+
+# ---- wallpaper --------------------------------------------------------------
+
+# ---- cursor -----------------------------------------------------------------
+
+# ---- terminal ---------------------------------------------------------------
+
+# ---- all parts --------------------------------------------------------------
+
+# The parts this version has, in order.
+known() {
+    local part
+    for part in $PARTS; do if declare -F "install_$part" > /dev/null; then echo "$part"; fi; done
+}
+
+# "all" or a comma list, as one part per line in the order of PARTS.
+parts_in() {
+    local part
+    if [ "$1" = all ]; then known; return; fi
+    [ -n "$1" ] || fail "name the parts after the =, from: $(known | xargs)"
+    for part in ${1//,/ }; do
+        grep -qxF -- "$part" <<< "$(known)" || fail "I don't know the part $part, only: $(known | xargs)"
+    done
+    for part in $(known); do case ",$1," in *",$part,"*) echo "$part" ;; esac; done
 }
 
 main() {
-    local option
+    local option part only='' apply='' remove=''
     for option in "$@"; do
         case "$option" in
-            --apply) apply=yes ;;
+            --only=*) only="$(parts_in "${option#*=}")" ;;
+            --apply) apply=bare ;;
+            --apply=*) apply="$(parts_in "${option#*=}")" ;;
+            --uninstall) remove="$(known)" ;;
+            --uninstall=*) remove="$(parts_in "${option#*=}")" ;;
             --keep-logos) logos=yes ;;
             --cover-all) all=yes ;;
             --no-pinned) pinned=no ;;
-            --uninstall) remove=yes ;;
             *) fail "I don't know the option $option" ;;
         esac
     done
     [ "$(uname -s)" = Linux ] || fail "this is for Linux"
     work="$(mktemp -d)"
     trap 'rm -rf "${work:?}"' EXIT
-    if [ "$remove" = yes ]; then uninstall; return; fi
+    if [ -n "$remove" ]; then
+        for part in $remove; do "remove_$part"; done
+        rmdir "$STATE" 2>/dev/null || true
+        return
+    fi
 
+    # --apply alone means the icons, or the parts in --only. --apply=LIST alone installs just that list.
+    if [ "$apply" = bare ]; then apply="${only:-icons}"; else only="${only:-$apply}"; fi
     fetch
-    sed -i "s/^Inherits=.*/Inherits=$(parents)/" "$work/$NAME/index.theme"
-    if [ "$logos" = yes ]; then drop_logos; fi
-    repin
-    remove_theme
-    mkdir -p "$DATA/icons"
-    mv "$work/$NAME" "$THEME"
-    if [ "$all" = yes ]; then cover_all; fi
-    if [ "$pinned" = yes ]; then unpin; fi
-    refresh
-    echo "$NAME is installed in $THEME"
-    if [ "$apply" = yes ] && switch; then echo "and your desktop now uses it"; else how_to_pick; fi
+    for part in ${only:-$(known)}; do "install_$part"; done
+    for part in $apply; do
+        if "apply_$part"; then echo "$part: your desktop now uses it"; else echo; "pick_$part"; fi
+    done
+    for part in ${only:-$(known)}; do
+        if ! grep -qxF -- "$part" <<< "$apply"; then echo; "pick_$part"; fi
+    done
 }
 
 main "$@"
