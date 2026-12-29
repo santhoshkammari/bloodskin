@@ -14,6 +14,9 @@
 #   --keep-logos      brand apps (Chrome, VS Code, Slack ...) keep their own icons
 #   --cover-all       give every other installed app a picture by its category
 #   --no-pinned       leave launchers with a fixed icon file alone (Firefox from Snap, JetBrains ...)
+#
+# For the wallpaper:
+#   --wallpaper=NAME  the one to switch to: blood-drop (the default), blood-drip, blood-moon or blood-still
 set -euo pipefail
 
 REPO=santhoshkammari/bloodicons
@@ -302,6 +305,222 @@ remove_icons() {
 
 # ---- wallpaper --------------------------------------------------------------
 
+WALLS="$DATA/backgrounds/bloodicons"
+WALLPAPERS="blood-drop blood-drip blood-moon blood-still"
+wallpaper=   # the one to switch to: blood-drop, or the one of ours that is already on
+
+wallpaper_named() {
+    grep -xF -- "$1" <<< "${WALLPAPERS// /$'\n'}" || fail "I don't know the wallpaper $1, only: $WALLPAPERS"
+}
+
+file_uri() {
+    local LC_ALL=C path="$1" i char
+    printf 'file://'
+    for ((i = 0; i < ${#path}; i++)); do
+        char="${path:i:1}"
+        case "$char" in [a-zA-Z0-9/._~-]) printf '%s' "$char" ;; *) printf '%%%02X' "'$char" ;; esac
+    done
+}
+
+# So that the wallpaper pickers of GNOME and MATE list them.
+wallpaper_list() {
+    local file="$DATA/$1-background-properties/bloodicons.xml" name words path
+    mkdir -p "${file%/*}"
+    {
+        echo '<?xml version="1.0" encoding="UTF-8"?>'
+        echo "<!DOCTYPE wallpapers SYSTEM \"$1-wp-list.dtd\">"
+        echo '<wallpapers>'
+        for name in $WALLPAPERS; do
+            read -ra words <<< "${name//-/ }"
+            path="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$WALLS/$name.png")"
+            echo '  <wallpaper deleted="false">'
+            echo "    <name>${words[*]^}</name>"
+            echo "    <filename>$path</filename>"
+            if [ "$1" = gnome ]; then echo "    <filename-dark>$path</filename-dark>"; fi
+            echo '    <options>zoom</options>'
+            echo '    <shade_type>solid</shade_type>'
+            echo '    <pcolor>#0a0a0a</pcolor>'
+            echo '    <scolor>#0a0a0a</scolor>'
+            echo '  </wallpaper>'
+        done
+        echo '</wallpapers>'
+    } > "$file"
+}
+
+# KDE wants a folder for each. It skips links that lead out of that folder, so this is the same file under a second name.
+wallpaper_package() {
+    local folder="$DATA/wallpapers/bloodicons-$1" words
+    read -ra words <<< "${1//-/ }"
+    mkdir -p "$folder/contents/images"
+    ln -f "$WALLS/$1.png" "$folder/contents/images/3840x2160.png" 2>/dev/null ||
+        cp "$WALLS/$1.png" "$folder/contents/images/3840x2160.png"
+    cat > "$folder/metadata.json" <<END
+{
+    "KPackageStructure": "Wallpaper/Images",
+    "KPlugin": {
+        "Authors": [{ "Name": "Bloodicons" }],
+        "Id": "bloodicons-$1",
+        "License": "MIT",
+        "Name": "${words[*]^}"
+    }
+}
+END
+}
+
+# The settings that hold a wallpaper on this desktop, one per line: where, then the key.
+wallpaper_keys() {
+    local where=org.gnome.desktop.background key=picture-uri screen found
+    case "$(desktop)" in
+        cinnamon) where=org.cinnamon.desktop.background ;;
+        mate) where=org.mate.background key=picture-filename ;;
+        xfce)
+            have xfconf-query || return 0
+            found="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '^/backdrop/.*/last-image$' || true)"
+            if [ -z "$found" ] && have xrandr; then
+                found="$(xrandr 2>/dev/null | sed -n 's|^\([^ ]*\) connected.*|/backdrop/screen0/monitor\1/workspace0/last-image|p' || true)"
+            fi
+            while IFS= read -r screen; do echo "xfce $screen"; done <<< "${found:-/backdrop/screen0/monitor0/workspace0/last-image}"
+            return ;;
+        kde | lxqt | other) return 0 ;;
+    esac
+    have gsettings || return 0
+    found="$(gsettings list-keys "$where" 2>/dev/null || true)"
+    for screen in "$key" picture-uri-dark; do
+        if grep -qx -- "$screen" <<< "$found"; then echo "$where $screen"; fi
+    done
+}
+
+# The settings that go with such a key, and what this wallpaper wants there.
+wallpaper_extras() {
+    case "$1" in
+        xfce) printf '%s\t%s\n' "${2%/*}/image-style" 5 ;;
+        *) if [ "$2" != picture-uri-dark ]; then printf '%s\t%s\n' picture-options zoom primary-color '#0a0a0a'; fi ;;
+    esac
+}
+
+wallpaper_get() {
+    case "$1" in
+        xfce) xfconf-query -c xfce4-desktop -p "$2" 2>/dev/null || true ;;
+        *) gsettings get "$1" "$2" 2>/dev/null || true ;;
+    esac
+}
+
+wallpaper_set() {
+    local type=string
+    case "$1:$2" in
+        xfce:*/image-style) type=int ;;
+    esac
+    case "$1" in
+        xfce) xfconf-query -c xfce4-desktop -p "$2" -n -t "$type" -s "$3" ;;
+        *) gsettings set "$1" "$2" "$3" ;;
+    esac
+}
+
+# Sets it back to VALUE, or to nothing chosen when that is what it was.
+wallpaper_restore() {
+    case "$1" in
+        xfce) if [ -n "$3" ]; then wallpaper_set "$1" "$2" "$3"; else xfconf-query -c xfce4-desktop -p "$2" -r; fi ;;
+        *)
+            gsettings reset "$1" "$2"
+            if [ -n "$3" ] && [ "$(wallpaper_get "$1" "$2")" != "$3" ]; then gsettings set "$1" "$2" "$3"; fi ;;
+    esac 2>/dev/null || true
+}
+
+wallpaper_is_mine() {
+    case "$1" in *"$WALLS/"* | *"$(file_uri "$WALLS")/"*) return 0 ;; *) return 1 ;; esac
+}
+
+install_wallpaper() {
+    local name kind
+    [ -f "$from/wallpapers/blood-drop.png" ] || fail "the wallpapers are missing in $from"
+    mkdir -p "$WALLS"
+    for name in $WALLPAPERS; do
+        cp "$from/wallpapers/$name.png" "$WALLS/.new"
+        mv -f "$WALLS/.new" "$WALLS/$name.png"
+        wallpaper_package "$name"
+    done
+    for kind in gnome mate; do wallpaper_list "$kind"; done
+    echo "wallpaper: installed in $WALLS"
+}
+
+apply_wallpaper() {
+    local file="$WALLS/${wallpaper:-blood-drop}.png" keys where key value extra now
+    if [ "$(desktop)" = kde ]; then
+        have plasma-apply-wallpaperimage && plasma-apply-wallpaperimage "$file" > /dev/null
+        return
+    fi
+    keys="$(wallpaper_keys)"
+    [ -n "$keys" ] || return 1
+    while read -r where key; do
+        now="$(wallpaper_get "$where" "$key")"
+        if wallpaper_is_mine "$now"; then
+            if [ -z "$wallpaper" ]; then continue; fi
+        else
+            rm -f "$STATE/before-wallpaper:$where:${key//\//:}"
+            keep_before "wallpaper:$where:${key//\//:}" "$(
+                printf '%s\t%s\n' "$key" "$now"
+                while IFS=$'\t' read -r extra _; do
+                    printf '%s\t%s\n' "$extra" "$(wallpaper_get "$where" "$extra")"
+                done <<< "$(wallpaper_extras "$where" "$key")")"
+        fi
+        while IFS=$'\t' read -r extra value; do
+            if [ -n "$extra" ]; then wallpaper_set "$where" "$extra" "$value" || return 1; fi
+        done <<< "$(wallpaper_extras "$where" "$key")"
+        value="$file"
+        case "$key" in picture-uri*) value="$(file_uri "$file")" ;; esac
+        wallpaper_set "$where" "$key" "$value" || return 1
+    done <<< "$keys"
+}
+
+pick_wallpaper() {
+    echo "To use a wallpaper, pick one from $WALLS:"
+    case "$(desktop)" in
+        kde) echo "  right-click the desktop > Desktop and Wallpaper" ;;
+        xfce) echo "  Settings > Desktop > Background > Folder" ;;
+        cinnamon) echo "  System Settings > Backgrounds > +, to add the folder" ;;
+        mate) echo "  Control Center > Appearance > Background" ;;
+        gnome) echo "  Settings > Appearance > Background" ;;
+        *) echo "  in the settings of your desktop" ;;
+    esac
+    case "$(desktop)" in
+        lxqt | other) ;;
+        *) echo "  or run this again with --apply=wallpaper --wallpaper=NAME, from: $WALLPAPERS" ;;
+    esac
+}
+
+remove_wallpaper() {
+    local file where key first value name left=
+    for file in "$STATE"/before-wallpaper:*; do
+        [ -f "$file" ] || continue
+        where="${file##*/before-wallpaper:}"
+        where="${where%%:*}"
+        IFS=$'\t' read -r first _ < "$file" || true
+        if wallpaper_is_mine "$(wallpaper_get "$where" "$first")"; then
+            while IFS=$'\t' read -r key value; do
+                if [ -n "$key" ]; then wallpaper_restore "$where" "$key" "$value"; fi
+            done <<< "$(take_before "${file##*/before-}")"
+        else
+            rm -f "$file"
+        fi
+    done
+    # Picked by hand, so nothing was kept.
+    while read -r where key; do
+        if [ -n "$key" ] && wallpaper_is_mine "$(wallpaper_get "$where" "$key")"; then wallpaper_restore "$where" "$key" ''; fi
+    done <<< "$(wallpaper_keys)"
+    if grep -qsF -e "$WALLS/" -e "$DATA/wallpapers/bloodicons-" "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then left=yes; fi
+
+    for name in $WALLPAPERS; do
+        rm -f "$WALLS/$name.png"
+        rm -rf "${DATA:?}/wallpapers/bloodicons-$name"
+    done
+    rm -f "$DATA/gnome-background-properties/bloodicons.xml" "$DATA/mate-background-properties/bloodicons.xml"
+    for file in "$WALLS" "$DATA/backgrounds" "$DATA/wallpapers" "$DATA/gnome-background-properties" "$DATA/mate-background-properties"; do
+        rmdir "$file" 2>/dev/null || true
+    done
+    echo "wallpaper: removed"
+    if [ -n "$left" ]; then echo "  KDE was still set to it. Pick another: right-click the desktop > Desktop and Wallpaper"; fi
+}
+
 # ---- cursor -----------------------------------------------------------------
 
 # ---- terminal ---------------------------------------------------------------
@@ -337,6 +556,7 @@ main() {
             --keep-logos) logos=yes ;;
             --cover-all) all=yes ;;
             --no-pinned) pinned=no ;;
+            --wallpaper=*) wallpaper="$(wallpaper_named "${option#*=}")" ;;
             *) fail "I don't know the option $option" ;;
         esac
     done
