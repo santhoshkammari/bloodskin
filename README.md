@@ -104,6 +104,37 @@ The installer leaves the size alone. To change it:
 | XFCE | Settings > Mouse and Touchpad > Theme > Cursor size |
 | Cinnamon | `gsettings set org.cinnamon.desktop.interface cursor-size 32` |
 | MATE | `gsettings set org.mate.peripherals-mouse cursor-size 32` |
+## Terminal colours
+
+![Terminal colours](docs/terminal.png)
+
+Colours for the terminal you already have: near-black, off-white text, a blood red cursor, and a real green, yellow, blue, magenta and cyan, so that `git diff`, errors and code stay easy to read.
+
+```bash
+# install, and switch every terminal it finds
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=terminal
+
+# install only, then pick Bloodskin in the terminal's settings
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --only=terminal
+
+# remove, and put your old colours back
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --uninstall=terminal
+```
+
+Open a new terminal window to see it.
+
+| Terminal | How it is switched |
+|---|---|
+| GNOME Terminal, Tilix | a new profile, Bloodskin, becomes the default. Yours stays |
+| Ptyxis, Konsole, XFCE Terminal | through their own settings |
+| GNOME Console | through its settings, in versions that have custom colours |
+| kitty, Alacritty, foot, Ghostty, xterm | a few marked lines at the end of the config file |
+| WezTerm, Terminator | the same if you have no config yet, else you get the line to add |
+| Flatpak versions of Ptyxis and Konsole | only installed, you pick it |
+
+For any other terminal, `sh ~/.local/share/bloodskin-terminal/escapes.sh` colours the window it runs in.
+
+A config that already sets its own colours in a way that would clash is left alone, and the installer says so. The colours are in `src/terminal.py`, which writes the files in `terminal/`.
 
 ## Change it
 

@@ -1,0 +1,14 @@
+[colors]
+ansi = ["#1d1819", "#e5334c", "#8fbf86", "#e3b468", "#6b95cc", "#c67fae", "#78bdb2", "#cbc4bb"]
+brights = ["#847a78", "#f7566c", "#addca5", "#f5d28f", "#99bcea", "#e6abd0", "#a2ded3", "#f4f2ee"]
+background = "#0a0a0a"
+foreground = "#e8e3dc"
+cursor_bg = "#f0304c"
+cursor_border = "#f0304c"
+cursor_fg = "#0a0a0a"
+selection_bg = "#6b1626"
+selection_fg = "#f4f2ee"
+split = "#2f2727"
+
+[metadata]
+name = "Bloodskin"

@@ -1,0 +1,13 @@
+[Scheme]
+Name=Bloodskin
+ColorForeground=#e8e3dc
+ColorBackground=#0a0a0a
+ColorCursor=#f0304c
+ColorCursorForeground=#0a0a0a
+ColorCursorUseDefault=FALSE
+ColorSelection=#f4f2ee
+ColorSelectionBackground=#6b1626
+ColorSelectionUseDefault=FALSE
+ColorBoldUseDefault=TRUE
+TabActivityColor=#f0304c
+ColorPalette=#1d1819;#e5334c;#8fbf86;#e3b468;#6b95cc;#c67fae;#78bdb2;#cbc4bb;#847a78;#f7566c;#addca5;#f5d28f;#99bcea;#e6abd0;#a2ded3;#f4f2ee
