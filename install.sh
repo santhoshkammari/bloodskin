@@ -306,6 +306,505 @@ remove_icons() {
 
 # ---- terminal ---------------------------------------------------------------
 
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+COLOURS="$DATA/bloodicons-terminal"
+KITTY="${KITTY_CONFIG_DIRECTORY:-$CONFIG/kitty}"
+FLATPAKS="$HOME/.var/app"
+SWITCHED="$STATE/before-terminal"                # what the settings were before: kind, where, key, ours, theirs
+PROFILE=b100d1c0-0a0a-4a0a-8a0a-dc1f3af4f2ee     # as in src/terminal.py
+
+# The terminals on this computer, one per line.
+terminals() {
+    has_schema org.gnome.Terminal.ProfilesList && have gnome-terminal && echo gnome-terminal
+    if have ptyxis || [ -d "$FLATPAKS/app.devsuite.Ptyxis" ]; then echo ptyxis; fi
+    if have kgx || have gnome-console; then echo gnome-console; fi
+    if have konsole || have yakuake || [ -d "$FLATPAKS/org.kde.konsole" ]; then echo konsole; fi
+    have xfce4-terminal && echo xfce4-terminal
+    has_schema com.gexperts.Tilix.ProfilesList && have tilix && echo tilix
+    if have kitty || [ -d "$KITTY" ]; then echo kitty; fi
+    if have alacritty || [ -d "$CONFIG/alacritty" ]; then echo alacritty; fi
+    if have foot || [ -d "$CONFIG/foot" ]; then echo foot; fi
+    if have ghostty || [ -d "$CONFIG/ghostty" ]; then echo ghostty; fi
+    if have wezterm || [ -d "$CONFIG/wezterm" ] || [ -e "$HOME/.wezterm.lua" ]; then echo wezterm; fi
+    if have terminator || [ -d "$CONFIG/terminator" ]; then echo terminator; fi
+    have xterm && echo xterm
+    return 0
+}
+
+title() {
+    case "$1" in
+        gnome-terminal) echo "GNOME Terminal" ;;
+        ptyxis) echo Ptyxis ;;
+        gnome-console) echo "GNOME Console" ;;
+        konsole) echo Konsole ;;
+        xfce4-terminal) echo "XFCE Terminal" ;;
+        tilix) echo Tilix ;;
+        ghostty) echo Ghostty ;;
+        alacritty) echo Alacritty ;;
+        wezterm) echo WezTerm ;;
+        terminator) echo Terminator ;;
+        *) echo "$1" ;;
+    esac
+}
+
+# "a, b, c" from lines.
+listed() { paste -sd , - | sed 's/,/, /g'; }
+
+has_schema() { have gsettings && gsettings list-keys "$1" > /dev/null 2>&1; }
+has_key() { have gsettings && gsettings list-keys "$1" 2>/dev/null | grep -qx "$2"; }
+
+put() {
+    mkdir -p "$(dirname "$2")"
+    cp "$from/terminal/$1" "$2"
+}
+
+# Settings, wherever they live. KIND is gsettings, xfconf or ini, WHERE is a schema, a channel or FILE|SECTION.
+setting() { # get|set|reset KIND WHERE KEY [VALUE]
+    local type=string
+    case "$2" in
+        gsettings)
+            case "$1" in
+                get) gsettings get "$3" "$4" 2>/dev/null ;;
+                set) gsettings set "$3" "$4" "$5" 2>/dev/null ;;
+                reset) gsettings reset "$3" "$4" 2>/dev/null ;;
+            esac ;;
+        xfconf)
+            case "$1" in
+                get) xfconf-query -c "$3" -p "$4" 2>/dev/null ;;
+                set)
+                    case "$5" in true | false) type=bool ;; esac
+                    xfconf-query -c "$3" -p "$4" -n -t "$type" -s "$5" 2>/dev/null ;;
+                reset) xfconf-query -c "$3" -p "$4" -r 2>/dev/null ;;
+            esac ;;
+        ini) ini "$1" "${3%|*}" "${3##*|}" "$4" "${5:-}" ;;
+    esac
+}
+
+ini() { # get|set|reset FILE SECTION KEY [VALUE]
+    if [ ! -e "$2" ]; then
+        if [ "$1" != set ] || [ -L "$2" ]; then return 0; fi
+        mkdir -p "$(dirname "$2")"
+        : > "$2"
+    fi
+    if [ "$1" != get ] && [ ! -w "$2" ]; then return 1; fi
+    # shellcheck disable=SC2094 # the file is read whole before it is written
+    DO="$1" SECTION="[$3]" KEY="$4" VALUE="${5:-}" awk '
+        BEGIN { act = ENVIRON["DO"]; key = ENVIRON["KEY"]; new = key "=" ENVIRON["VALUE"] }
+        /^\[/ { inside = ($0 == ENVIRON["SECTION"]); if (inside && !head) head = NR }
+        inside && index($0, key "=") == 1 { if (!at) at = NR; if (act == "get") { print substr($0, length(key) + 2); exit } }
+        { line[NR] = $0 }
+        END {
+            if (act == "get") exit
+            alone = head && at == head + 1 && (at == NR || line[at + 1] == "")
+            for (i = 1; i <= NR; i++) {
+                if (act == "set" && i == at) { print new; continue }
+                if (act == "reset" && alone && (i == head || (i == head - 1 && line[i] == ""))) continue
+                if (act == "reset" && i == at) continue
+                print line[i]
+                if (act == "set" && !at && i == head) print new
+            }
+            if (act == "set" && !head) { if (NR) print ""; print ENVIRON["SECTION"]; print new }
+        }' "$2" > "$work/ini" || return 1
+    if [ "$1" = get ]; then cat "$work/ini"; return; fi
+    cat "$work/ini" > "$2"
+    if [ "$1" = reset ] && [ ! -s "$2" ] && [ ! -L "$2" ]; then
+        rm -f "$2"
+        tidy "$(dirname "$2")" "$(dirname "$(dirname "$2")")"
+    fi
+}
+
+# Changes a setting and keeps what it was, unless it is ours already: switch KIND WHERE KEY VALUE
+switch() {
+    local place="$1"$'\t'"$2"$'\t'"$3" now kept='' ours=''
+    now="$(setting get "$1" "$2" "$3")" || now=''
+    if [ -f "$SWITCHED" ]; then
+        kept="$(awk -F '\t' -v place="$place" '$1 FS $2 FS $3 == place' "$SWITCHED")"
+        ours="$(cut -f 4 <<< "$kept")"
+    fi
+    if [ -n "$kept" ] && [ "$now" = "$ours" ]; then now="$(cut -f 5- <<< "$kept")"; fi
+    setting set "$1" "$2" "$3" "$4" || return 1
+    ours="$(setting get "$1" "$2" "$3")" || return 1
+    [ "$ours" = "$4" ] || return 1
+    mkdir -p "$STATE"
+    if [ -n "$kept" ]; then
+        awk -F '\t' -v place="$place" '$1 FS $2 FS $3 != place' "$SWITCHED" > "$work/switched"
+        cat "$work/switched" > "$SWITCHED"
+    fi
+    printf '%s\t%s\t%s\n' "$place" "$ours" "$now" >> "$SWITCHED"
+}
+
+# Puts back every setting that is still ours.
+switch_back() {
+    local kind where key ours theirs
+    [ -f "$SWITCHED" ] || return 0
+    while IFS=$'\t' read -r kind where key ours theirs <&3; do
+        [ "$(setting get "$kind" "$where" "$key")" = "$ours" ] || continue
+        if [ -z "$theirs" ]; then setting reset "$kind" "$where" "$key" || true; continue; fi
+        if [ "$kind" = gsettings ]; then
+            setting reset "$kind" "$where" "$key" || true
+            [ "$(setting get "$kind" "$where" "$key")" != "$theirs" ] || continue
+        fi
+        setting set "$kind" "$where" "$key" "$theirs" || true
+    done 3< "$SWITCHED"
+    rm -f "$SWITCHED"
+}
+
+# Lines of ours at the end of a config file, between two marks: block_add FILE COMMENT_SIGN TEXT
+# The first mark says when the file is ours too, or when the last line had no line break, so that block_drop can undo it.
+block_add() {
+    local note=
+    block_drop "$1" || return 1
+    if [ ! -e "$1" ]; then
+        if [ -L "$1" ]; then return 1; fi
+        mkdir -p "$(dirname "$1")"
+        note=", new file"
+    elif [ ! -w "$1" ] || [ ! -f "$1" ]; then
+        return 1
+    elif [ -n "$(tail -c 1 "$1" | tr -d '\0')" ]; then
+        note=", line break added"
+        echo >> "$1"
+    fi
+    printf '%s >>> bloodicons%s >>>\n%s\n%s <<< bloodicons <<<\n' "$2" "$note" "$3" "$2" >> "$1"
+}
+
+has_block() { [ -f "$1" ] && grep -aq '>>> bloodicons.* >>>$' "$1"; }
+
+block_drop() {
+    local first last mark
+    has_block "$1" || return 0
+    first="$(grep -an '>>> bloodicons.* >>>$' "$1" | head -n 1 | cut -d : -f 1)"
+    last="$(grep -an '<<< bloodicons <<<$' "$1" | head -n 1 | cut -d : -f 1)"
+    if [ ! -w "$1" ] || [ "${last:-0}" -le "$first" ]; then
+        echo "I can't take my lines out of $1, please delete the ones marked bloodicons"
+        return 1
+    fi
+    mark="$(sed -n "${first}p" "$1")"
+    head -n "$((first - 1))" "$1" > "$work/config"
+    tail -n "+$((last + 1))" "$1" > "$work/rest"
+    if [ ! -s "$work/rest" ]; then
+        case "$mark" in
+            *", line break added"*) head -c "$(($(wc -c < "$work/config") - 1))" "$work/config" > "$work/rest"; : > "$work/config" ;;
+            *", new file"*)
+                if [ ! -s "$work/config" ]; then
+                    rm -f "$1"
+                    tidy "$(dirname "$1")"
+                    return
+                fi ;;
+        esac
+    fi
+    cat "$work/config" "$work/rest" > "$1"
+}
+
+# Removes folders that are empty now.
+tidy() { rmdir -- "$@" 2>/dev/null || true; }
+
+# GNOME Terminal and Tilix keep profiles the same way. These print the schema of the list and of one profile.
+profile_list() { case "$1" in tilix) echo com.gexperts.Tilix.ProfilesList ;; *) echo org.gnome.Terminal.ProfilesList ;; esac; }
+profile_place() {
+    case "$1" in
+        tilix) echo "com.gexperts.Tilix.Profile:/com/gexperts/Tilix/profiles/$2/" ;;
+        *) echo "org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$2/" ;;
+    esac
+}
+
+# Adds the Bloodicons profile. A new one gets the font, size and so on of the profile in use.
+profile_add() {
+    local all mine used key value
+    all="$(gsettings get "$(profile_list "$1")" list)"
+    mine="$(profile_place "$1" "$PROFILE")"
+    if [[ "$all" != *"'$PROFILE'"* ]]; then
+        used="$(gsettings get "$(profile_list "$1")" default | tr -d "'")"
+        gsettings list-recursively "$(profile_place "$1" "$used")" > "$work/used"
+        gsettings list-recursively "$mine" > "$work/mine"
+        while read -r _ key value <&3; do
+            case "$key" in *color* | palette | visible-name | shortcut | automatic-switch) continue ;; esac
+            gsettings set "$mine" "$key" "$value" 2>/dev/null || true
+        done 3< <(grep -vxFf "$work/mine" "$work/used" || true)
+    fi
+    while IFS=$'\t' read -r key value <&3; do gsettings set "$mine" "$key" "$value" 2>/dev/null || true; done 3< "$from/terminal/gnome-terminal.tsv"
+    if [[ "$all" != *"'$PROFILE'"* ]]; then
+        case "$all" in *"[]") all="['$PROFILE']" ;; *) all="${all%]}, '$PROFILE']" ;; esac
+        gsettings set "$(profile_list "$1")" list "$all" 2>/dev/null || true
+    fi
+}
+
+profile_drop() {
+    local list all first
+    list="$(profile_list "$1")"
+    has_schema "$list" || return 0
+    all="$(gsettings get "$list" list)"
+    [[ "$all" == *"'$PROFILE'"* ]] || return 0
+    all="$(sed "s/, '$PROFILE'//; s/'$PROFILE', //; s/'$PROFILE'//" <<< "$all")"
+    if [ "$(gsettings get "$list" default)" = "'$PROFILE'" ]; then
+        first="$(sed -n "s/^\[\('[^']*'\).*/\1/p" <<< "$all")"
+        if [ -n "$first" ]; then gsettings set "$list" default "$first" || true; else gsettings reset "$list" default || true; fi
+    fi
+    gsettings reset "$list" list 2>/dev/null || true
+    if [ "$(gsettings get "$list" list)" != "$all" ] && [ "$all" != "[]" ]; then gsettings set "$list" list "$all" || true; fi
+    gsettings reset-recursively "$(profile_place "$1" "$PROFILE")" 2>/dev/null || true
+}
+
+# Newer versions of GNOME Console keep colours of your own in one setting, a dictionary. Older ones have none.
+console_drop() {
+    local all
+    has_key org.gnome.Console custom-liveries || return 0
+    all="$(gsettings get org.gnome.Console custom-liveries)"
+    [[ "$all" == *"'$PROFILE'"* ]] || return 0
+    all="$(sed -E "s/'$PROFILE': <\{[^{}]*\{[^{}]*\}>[^{}]*\}>//; s/, , /, /; s/\{, /{/; s/, \}\$/}/" <<< "$all")"
+    if [ "$all" = "{}" ]; then gsettings reset org.gnome.Console custom-liveries || true
+    else gsettings set org.gnome.Console custom-liveries "$all" 2>/dev/null || true; fi
+}
+
+console_add() {
+    local all
+    has_key org.gnome.Console custom-liveries || return 0
+    console_drop
+    all="$(gsettings get org.gnome.Console custom-liveries)"
+    case "$all" in *"{}") all="{" ;; *) all="${all%\}}, " ;; esac
+    gsettings set org.gnome.Console custom-liveries "$all$(cat "$from/terminal/gnome-console.txt")}" 2>/dev/null || true
+}
+
+# Our Konsole profile builds on the one in use, so font and size stay.
+konsole_profile() {
+    local parent mine="$DATA/konsole/$NAME.profile"
+    parent="$(ini get "$CONFIG/konsolerc" "Desktop Entry" DefaultProfile)"
+    if [ "$parent" = "$NAME.profile" ]; then parent="$(ini get "$mine" General Parent)"; fi
+    put konsole.profile "$mine"
+    if [ -n "$parent" ]; then ini set "$mine" General Parent "$parent"; fi
+}
+
+# foot renamed its colour settings in 1.23 and 1.26 and refuses names it does not know.
+foot_ini() {
+    local version
+    put foot.ini "$COLOURS/foot.ini"
+    version="$(foot --version 2>/dev/null | sed -n 's/^foot version: \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')"
+    [ -n "$version" ] || return 0
+    version=$((${version% *} * 1000 + ${version#* }))
+    if [ "$version" -lt 1026 ]; then sed -i 's/^\[colors-dark\]/[colors]/' "$COLOURS/foot.ini"; fi
+    if [ "$version" -lt 1023 ]; then
+        printf '\n[cursor]\n%s\n' "$(sed -n 's/^cursor=/color=/p' "$COLOURS/foot.ini")" >> "$COLOURS/foot.ini"
+        sed -i '/^cursor=/d' "$COLOURS/foot.ini"
+    fi
+}
+
+install_terminal() {
+    local one found
+    found="$(terminals)"
+    put escapes.sh "$COLOURS/escapes.sh"
+    for one in $found; do
+        case "$one" in
+            gnome-terminal) profile_add "$one" ;;
+            tilix)
+                put tilix.json "$CONFIG/tilix/schemes/$NAME.json"
+                profile_add "$one" ;;
+            ptyxis)
+                if have ptyxis; then put ptyxis.palette "$DATA/org.gnome.Ptyxis/palettes/$NAME.palette"; fi
+                if [ -d "$FLATPAKS/app.devsuite.Ptyxis" ]; then put ptyxis.palette "$FLATPAKS/app.devsuite.Ptyxis/data/org.gnome.Ptyxis/palettes/$NAME.palette"; fi ;;
+            gnome-console) console_add ;;
+            konsole)
+                put konsole.colorscheme "$DATA/konsole/$NAME.colorscheme"
+                konsole_profile
+                if [ -d "$FLATPAKS/org.kde.konsole" ]; then put konsole.colorscheme "$FLATPAKS/org.kde.konsole/data/konsole/$NAME.colorscheme"; fi ;;
+            xfce4-terminal) put xfce4-terminal.theme "$DATA/xfce4/terminal/colorschemes/$NAME.theme" ;;
+            kitty) put kitty.conf "$KITTY/themes/$NAME.conf" ;;
+            ghostty) put ghostty "$CONFIG/ghostty/themes/$NAME" ;;
+            wezterm) put wezterm.toml "$CONFIG/wezterm/colors/$NAME.toml" ;;
+            foot) foot_ini ;;
+            alacritty) put alacritty.toml "$COLOURS/alacritty.toml" ;;
+            terminator) put terminator.conf "$COLOURS/terminator.conf" ;;
+            xterm) put xterm.Xresources "$COLOURS/xterm.Xresources" ;;
+        esac
+    done
+    if [ -n "$found" ]; then
+        echo "terminal: installed in $COLOURS and for $(for one in $found; do title "$one"; done | listed)"
+    else
+        echo "terminal: installed in $COLOURS, but I found no terminal that I know"
+    fi
+}
+
+use_xfce4_terminal() {
+    local key value rc="$CONFIG/xfce4/terminal/terminalrc" old=no
+    case "$(xfce4-terminal --version 2>/dev/null | head -n 1)" in "xfce4-terminal 0."* | "xfce4-terminal 1.0."*) old=yes ;; esac
+    if [ "$old" = no ] && ! have xfconf-query; then echo "XFCE Terminal: I need xfconf-query for this"; return 1; fi
+    while IFS='=' read -r key value <&3; do
+        case "$key" in Color* | Tab*) ;; *) continue ;; esac
+        if [ "$old" = yes ]; then
+            switch ini "$rc|Configuration" "$key" "$value" || return 1
+        else
+            case "$value" in TRUE | FALSE) value="${value,,}" ;; esac
+            switch xfconf xfce4-terminal "/$(sed 's/\([A-Z]\)/-\l\1/g; s/^-//' <<< "$key")" "$value" || return 1
+        fi
+    done 3< <(cat "$from/terminal/xfce4-terminal.theme"; echo ColorUseTheme=FALSE; echo ColorBackgroundVary=FALSE)
+}
+
+use_alacritty() {
+    local file=
+    for file in "$CONFIG/alacritty/alacritty.toml" "$CONFIG/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml" "$HOME/.alacritty.toml" ''; do
+        if [ -e "$file" ]; then break; fi
+    done
+    if [ -z "$file" ]; then
+        file="$CONFIG/alacritty/alacritty.toml"
+        if [ -e "$CONFIG/alacritty/alacritty.yml" ] || [ -e "$HOME/.alacritty.yml" ]; then
+            echo "Alacritty: your config is the old .yml kind. Run \"alacritty migrate\", then this again"
+            return 1
+        fi
+    fi
+    block_drop "$file" || return 1
+    # A second [colors] table would break the whole file, and colours in it win over an imported file.
+    if [ -e "$file" ] && grep -Eq "^[[:space:]]*\[*[[:space:]]*[\"']?colors[\"']?[[:space:]]*[].=]" "$file"; then
+        echo "Alacritty: $file has its own colours, so I left it alone. Take its [colors] parts out and add this to its import list:"
+        echo "  \"$COLOURS/alacritty.toml\""
+        return 1
+    fi
+    block_add "$file" '#' "$(cat "$from/terminal/alacritty.toml")"
+}
+
+use_ghostty() {
+    local file="$CONFIG/ghostty/config"
+    # Newer versions also read config.ghostty, after config.
+    if [ -e "$file.ghostty" ]; then
+        block_drop "$file" || return 1
+        file="$file.ghostty"
+    fi
+    # Not "theme =", because colours set in the config itself would win over a theme.
+    block_add "$file" '#' "config-file = $CONFIG/ghostty/themes/$NAME"
+}
+
+use_wezterm() {
+    local file
+    for file in "${WEZTERM_CONFIG_FILE:-}" "$HOME/.wezterm.lua" "$CONFIG/wezterm/wezterm.lua"; do
+        if [ -e "$file" ]; then break; fi
+    done
+    if [ -e "$file" ] && ! has_block "$file"; then
+        if grep -Eq "^[^-]*color_scheme[^_].*$NAME" "$file"; then return 0; fi
+        echo "WezTerm: add this line to $file, before its last \"return\":"
+        echo "  config.color_scheme = '$NAME'"
+        return 1
+    fi
+    block_add "$file" '--' "return { color_scheme = '$NAME' }"
+}
+
+use_terminator() {
+    local file="$CONFIG/terminator/config"
+    block_drop "$file" || return 1
+    if [ -e "$file" ] && grep -Eq '^[[:space:]]*\[[[:space:]]*profiles' "$file"; then
+        echo "Terminator: $file has its own profiles, so I left it alone. Put the colours from $COLOURS/terminator.conf in the profile you use"
+        return 1
+    fi
+    block_add "$file" '#' "$(cat "$from/terminal/terminator.conf")"
+}
+
+use_xterm() {
+    local file="$HOME/.Xresources"
+    if [ ! -e "$file" ] && [ -e "$HOME/.Xdefaults" ]; then file="$HOME/.Xdefaults"; fi
+    block_add "$file" '!' "$(cat "$from/terminal/xterm.Xresources")" || return 1
+    if [ "$file" = "$HOME/.Xresources" ] && [ -n "${DISPLAY:-}" ] && have xrdb; then xrdb -merge "$file" 2>/dev/null || true; fi
+}
+
+# Switches one terminal. Says why when it can't.
+use_terminal() {
+    local uuid
+    case "$1" in
+        gnome-terminal | tilix) switch gsettings "$(profile_list "$1")" default "'$PROFILE'" ;;
+        ptyxis)
+            uuid="$(gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null | tr -d "'")" || uuid=
+            if [ -z "$uuid" ]; then
+                echo "Ptyxis: pick $NAME in Preferences > Appearance > Palette"
+                return 1
+            fi
+            switch gsettings "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$uuid/" palette "'$NAME'" ;;
+        gnome-console)
+            if ! has_key org.gnome.Console custom-liveries; then
+                echo "GNOME Console: this version can't change its colours. \"sh $COLOURS/escapes.sh\" colours one window"
+                return 1
+            fi
+            switch gsettings org.gnome.Console livery "'$PROFILE'" ;;
+        konsole) switch ini "$CONFIG/konsolerc|Desktop Entry" DefaultProfile "$NAME.profile" ;;
+        xfce4-terminal) use_xfce4_terminal ;;
+        kitty)
+            if compgen -G "$KITTY/*-theme.auto.conf" > /dev/null; then
+                echo "kitty: your light and dark themes win over kitty.conf. Run \"kitten themes\" and pick $NAME"
+                return 1
+            fi
+            block_add "$KITTY/kitty.conf" '#' "include $KITTY/themes/$NAME.conf" ;;
+        alacritty) use_alacritty ;;
+        foot) block_add "$CONFIG/foot/foot.ini" '#' "[main]"$'\n'"include=$COLOURS/foot.ini" ;;
+        ghostty) use_ghostty ;;
+        wezterm) use_wezterm ;;
+        terminator) use_terminator ;;
+        xterm) use_xterm ;;
+    esac
+}
+
+apply_terminal() {
+    local one said switched=''
+    for one in $(terminals); do
+        if said="$(use_terminal "$one")"; then
+            switched+="$(title "$one")"$'\n'
+        else
+            echo "${said:-$(title "$one"): I could not change its settings}"
+        fi
+    done
+    [ -n "$switched" ] || return 1
+    echo "terminal: switched $(printf %s "$switched" | listed). Open a new terminal window to see it"
+}
+
+pick_terminal() {
+    local one found
+    found="$(terminals)"
+    if [ -z "$found" ]; then
+        echo "To colour a terminal window by hand: sh \"$COLOURS/escapes.sh\""
+        return
+    fi
+    echo "To use the terminal colours, install with --apply=terminal, or pick $NAME yourself:"
+    for one in $found; do
+        case "$one" in
+            gnome-terminal | tilix) echo "  $(title "$one"): Preferences > Profiles, set $NAME as default" ;;
+            ptyxis) echo "  Ptyxis: Preferences > Appearance > Palette" ;;
+            gnome-console) if has_key org.gnome.Console custom-liveries; then echo "  GNOME Console: Preferences"; fi ;;
+            konsole) echo "  Konsole: Settings > Manage Profiles" ;;
+            xfce4-terminal) echo "  XFCE Terminal: Preferences > Colors > Presets" ;;
+            kitty) echo "  kitty: kitten themes" ;;
+        esac
+    done
+}
+
+remove_terminal() {
+    local file
+    switch_back
+    if [ "$(ini get "$CONFIG/konsolerc" "Desktop Entry" DefaultProfile)" = "$NAME.profile" ]; then
+        ini reset "$CONFIG/konsolerc" "Desktop Entry" DefaultProfile || true
+    fi
+    profile_drop gnome-terminal
+    profile_drop tilix
+    console_drop
+    if [ -n "${DISPLAY:-}" ] && have xrdb && [ -f "$COLOURS/xterm.Xresources" ]; then
+        sed 's/: /:\t/' "$COLOURS/xterm.Xresources" > "$work/xterm"
+        if xrdb -query 2>/dev/null | grep -qxFf "$work/xterm"; then
+            { xrdb -query | grep -vxFf "$work/xterm" || true; } > "$work/xrdb"
+            xrdb -load "$work/xrdb" 2>/dev/null || true
+        else
+            rm -f "$work/xterm"
+        fi
+    fi
+    for file in "$KITTY/kitty.conf" "$CONFIG/foot/foot.ini" "$CONFIG/ghostty/config" "$CONFIG/ghostty/config.ghostty" \
+        "$CONFIG/alacritty/alacritty.toml" "$CONFIG/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml" "$HOME/.alacritty.toml" \
+        "${WEZTERM_CONFIG_FILE:-}" "$HOME/.wezterm.lua" "$CONFIG/wezterm/wezterm.lua" "$CONFIG/terminator/config" "$HOME/.Xresources" "$HOME/.Xdefaults"; do
+        block_drop "$file" || true
+    done
+    if [ -f "$work/xterm" ] && [ -f "$HOME/.Xresources" ]; then xrdb -merge "$HOME/.Xresources" 2>/dev/null || true; fi
+    for file in "$KITTY/themes/$NAME.conf" "$CONFIG/ghostty/themes/$NAME" "$CONFIG/wezterm/colors/$NAME.toml" "$CONFIG/tilix/schemes/$NAME.json" \
+        "$DATA/konsole/$NAME.colorscheme" "$DATA/konsole/$NAME.profile" "$FLATPAKS/org.kde.konsole/data/konsole/$NAME.colorscheme" \
+        "$DATA/xfce4/terminal/colorschemes/$NAME.theme" \
+        "$DATA/org.gnome.Ptyxis/palettes/$NAME.palette" "$FLATPAKS/app.devsuite.Ptyxis/data/org.gnome.Ptyxis/palettes/$NAME.palette"; do
+        [ -f "$file" ] || continue
+        rm -f "$file"
+        tidy "$(dirname "$file")" "$(dirname "$(dirname "$file")")"
+    done
+    rm -rf "${COLOURS:?}"
+    echo "terminal: removed"
+}
+
 # ---- all parts --------------------------------------------------------------
 
 # The parts this version has, in order.

@@ -1,0 +1,11 @@
+visible-name	'Bloodicons'
+use-theme-colors	false
+background-color	'#0a0a0a'
+foreground-color	'#e8e3dc'
+palette	['#1d1819', '#e5334c', '#8fbf86', '#e3b468', '#6b95cc', '#c67fae', '#78bdb2', '#cbc4bb', '#847a78', '#f7566c', '#addca5', '#f5d28f', '#99bcea', '#e6abd0', '#a2ded3', '#f4f2ee']
+cursor-colors-set	true
+cursor-background-color	'#f0304c'
+cursor-foreground-color	'#0a0a0a'
+highlight-colors-set	true
+highlight-background-color	'#6b1626'
+highlight-foreground-color	'#f4f2ee'
