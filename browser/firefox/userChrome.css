@@ -1,0 +1,83 @@
+/* Bloodskin for Firefox: the window. Written by src/browser.py. Colours only, no layout.
+   Made for Firefox 153 and later. A name that Firefox drops one day just stops working. */
+@media not (forced-colors) {
+  :root {
+    color-scheme: dark !important;
+
+    /* behind the tabs */
+    --toolbox-background-color: #0a0a0a !important;
+    --toolbox-background-color-inactive: #110d0e !important;
+    --toolbox-background-gradient: none !important;
+    --toolbox-background-image: none !important;
+    --toolbox-text-color: #b9b4ad !important;
+    --toolbox-text-color-inactive: #b9b4ad !important;
+    --lwt-accent-color: #0a0a0a !important;
+    --lwt-accent-color-inactive: #110d0e !important;
+    --lwt-text-color: #b9b4ad !important;
+
+    /* tabs */
+    --tab-text-color: #b9b4ad !important;
+    --tab-text-color-hover: #f4f2ee !important;
+    --tab-text-color-selected: #f4f2ee !important;
+    --tab-background-color-hover: #1c1214 !important;
+    --tab-background-color-selected: #2e171d !important;
+    --tab-border-color-selected: #f0304c !important;
+    --tab-border-color-selected-leading: #f0304c !important;
+    --tab-border-color-selected-trailing: #f0304c !important;
+    --tab-attention-dot-color: #f0304c !important;
+    --tab-icon-fill-loading: #f0304c !important;
+    --tab-selected-color-scheme: dark !important;
+
+    /* toolbar and address bar */
+    --toolbar-background-color: #2e171d !important;
+    --toolbar-text-color: #f4f2ee !important;
+    --toolbar-color-scheme: dark !important;
+    --toolbarbutton-icon-fill: #f5667b !important;
+    --toolbarbutton-icon-fill-attention: #f0304c !important;
+    --toolbarbutton-background-color-hover: #43212a !important;
+    --toolbarbutton-background-color-active: #5a2733 !important;
+    --tabs-navbar-separator-color: #0a0a0a !important;
+    --chrome-content-separator-color: #4a1f2a !important;
+    --toolbar-field-background-color: #150d0f !important;
+    --toolbar-field-text-color: #f4f2ee !important;
+    --toolbar-field-border-color: #54222f !important;
+    --toolbar-field-background-color-focus: #1c1214 !important;
+    --toolbar-field-text-color-focus: #f4f2ee !important;
+    --toolbar-field-border-color-focus: #f0304c !important;
+    --urlbarview-background-color-hover: #43212a !important;
+    --urlbarview-background-color-selected: #6b1626 !important;
+    --urlbarview-text-color-selected: #f4f2ee !important;
+    --urlbarview-text-color-secondary: #b9b4ad !important;
+    --urlbarview-text-color-action: #f5667b !important;
+    --urlbarview-separator-color: #4a1f2a !important;
+
+    /* menus, panels and the sidebar */
+    --panel-background-color: #1c1214 !important;
+    --panel-text-color: #f4f2ee !important;
+    --panel-border-color: #4a1f2a !important;
+    --panel-separator-color: #4a1f2a !important;
+    --popup-background-color: #1c1214 !important;
+    --popup-text-color: #f4f2ee !important;
+    --popup-border-color: #4a1f2a !important;
+    --background-color-list-item-hover: #43212a !important;
+    --button-background-color-ghost-hover: #43212a !important;
+    --button-background-color-ghost-active: #5a2733 !important;
+    --sidebar-background-color: #130d0e !important;
+    --sidebar-text-color: #f4f2ee !important;
+    --sidebar-border-color: #4a1f2a !important;
+
+    /* accents */
+    --color-accent-primary: #f5667b !important;
+    --color-accent-primary-hover: #f98394 !important;
+    --color-accent-primary-active: #fba0ad !important;
+    --color-accent-attention: #f0304c !important;
+    --focus-outline-color: #f5667b !important;
+    --link-color: #f5667b !important;
+    --link-color-hover: #f98394 !important;
+    --link-color-active: #fba0ad !important;
+  }
+
+  panel, menupopup, tooltip {
+    color-scheme: dark !important;
+  }
+}

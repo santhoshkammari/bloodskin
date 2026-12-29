@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Bloodskin",
+  "version": "1.0",
+  "description": "Near-black, bone and blood red, with a torn-paper blood drop on the new tab page.",
+  "icons": {
+    "128": "images/icon-128.png"
+  },
+  "theme": {
+    "colors": {
+      "frame": [10, 10, 10],
+      "frame_inactive": [17, 13, 14],
+      "frame_incognito": [23, 7, 11],
+      "frame_incognito_inactive": [27, 13, 17],
+      "background_tab": [10, 10, 10],
+      "background_tab_inactive": [17, 13, 14],
+      "background_tab_incognito": [23, 7, 11],
+      "background_tab_incognito_inactive": [27, 13, 17],
+      "tab_text": [244, 242, 238],
+      "tab_background_text": [185, 180, 173],
+      "tab_background_text_inactive": [185, 180, 173],
+      "tab_background_text_incognito": [185, 180, 173],
+      "tab_background_text_incognito_inactive": [185, 180, 173],
+      "toolbar": [46, 23, 29],
+      "toolbar_text": [244, 242, 238],
+      "toolbar_button_icon": [245, 102, 123],
+      "bookmark_text": [244, 242, 238],
+      "omnibox_background": [21, 13, 15],
+      "omnibox_text": [244, 242, 238],
+      "ntp_background": [10, 10, 10],
+      "ntp_text": [244, 242, 238],
+      "ntp_link": [245, 102, 123],
+      "ntp_header": [46, 23, 29]
+    },
+    "images": {
+      "theme_ntp_background": "images/drop.png"
+    },
+    "properties": {
+      "ntp_background_alignment": "right",
+      "ntp_background_repeat": "no-repeat",
+      "ntp_logo_alternate": 1
+    }
+  }
+}
