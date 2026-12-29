@@ -56,6 +56,29 @@ LIST is part names with commas. The part so far is `icons`.
 
 **Brand apps have new pictures, not recoloured logos.** Each one shows the app's name or its job: Firefox is a flame, Edge a razor blade, VLC a film reel, Docker containers on a hook.
 
+## Wallpaper
+
+Four wallpapers at 3840 x 2160, drawn like the icons: torn paper in near-black and deep red, with some blood.
+
+![The four wallpapers](docs/wallpaper.png)
+
+```bash
+# install them and switch to blood-drop
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=wallpaper
+
+# or to another one: blood-drip, blood-moon, blood-still
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=wallpaper --wallpaper=blood-moon
+
+# remove them
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --uninstall=wallpaper
+```
+
+- They go into `~/.local/share/backgrounds/bloodskin`. The wallpaper settings of GNOME, KDE and MATE list them. In XFCE and Cinnamon, add that folder.
+- `--apply=wallpaper` works on GNOME, KDE, XFCE, Cinnamon and MATE. On other desktops, pick the file yourself.
+- Removing them brings back the wallpaper you had, but not on KDE: there you pick another one yourself.
+- The main shapes stay in view on 16:10, 3:2 and 21:9 screens.
+- `python src/wallpaper.py` draws them again. It needs only numpy and Pillow.
+
 ## Change it
 
 The icons are drawn by code in `src/`. One line in `src/apps.py` is one app, and `src/names.txt` says which icon names it answers to.
