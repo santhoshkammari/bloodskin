@@ -1,4 +1,4 @@
-"""Draws the whole theme into ../Bloodicons. Run: python build.py"""
+"""Draws the whole theme into ../Bloodskin. Run: python build.py"""
 import re
 import shutil
 from concurrent.futures import ProcessPoolExecutor
@@ -9,7 +9,7 @@ from apps import APPS
 from ink import *
 
 HERE = Path(__file__).resolve().parent
-THEME = HERE.parent / "Bloodicons"
+THEME = HERE.parent / "Bloodskin"
 RED, FLAT, DEEP, BONE, BLACK, RIM = "url(#r)", "#e3243f", "#8f1428", "#f4f2ee", "#0a0a0a", "#2f2727"
 DEFS = ('<defs><linearGradient id="r" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#f0304c"/>'
         '<stop offset=".55" stop-color="#dc1f3a"/><stop offset="1" stop-color="#b5122a"/></linearGradient></defs>')
@@ -138,7 +138,7 @@ def mime_names():
 
 
 INDEX = """[Icon Theme]
-Name=Bloodicons
+Name=Bloodskin
 Comment=Linux icons in the look of the Blood programming language
 Inherits=Adwaita,breeze-dark,breeze,gnome,hicolor
 Example=folder

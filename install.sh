@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs Bloodicons for this user. No sudo. Your desktop stays as it is until you use --apply.
+# Installs Bloodskin for this user. No sudo. Your desktop stays as it is until you use --apply.
 #
-#   curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodicons/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash
 #
 # Options go after "bash -s --":
 #   --only=LIST       install just these parts, like --only=icons
@@ -16,14 +16,15 @@
 #   --no-pinned       leave launchers with a fixed icon file alone (Firefox from Snap, JetBrains ...)
 set -euo pipefail
 
-REPO=santhoshkammari/bloodicons
-NAME=Bloodicons
+REPO=santhoshkammari/bloodskin
+NAME=Bloodskin
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 THEME="$DATA/icons/$NAME"
-STATE="$DATA/bloodicons"
+STATE="$DATA/bloodskin"
+OLD=Bloodicons   # what this pack was called at first. Its icons are replaced by these.
 LAUNCHERS="$DATA/applications"
-SYSTEM_LAUNCHERS="${BLOODICONS_SYSTEM_LAUNCHERS:-/var/lib/snapd/desktop/applications:/usr/local/share/applications:/usr/share/applications}"
-FLATPAK_LAUNCHERS="${BLOODICONS_FLATPAK_LAUNCHERS:-/var/lib/flatpak/exports/share/applications:$DATA/flatpak/exports/share/applications}"
+SYSTEM_LAUNCHERS="${BLOODSKIN_SYSTEM_LAUNCHERS:-/var/lib/snapd/desktop/applications:/usr/local/share/applications:/usr/share/applications}"
+FLATPAK_LAUNCHERS="${BLOODSKIN_FLATPAK_LAUNCHERS:-/var/lib/flatpak/exports/share/applications:$DATA/flatpak/exports/share/applications}"
 
 # A part NAME is the functions install_NAME, apply_NAME, pick_NAME and remove_NAME below.
 PARTS="icons wallpaper cursor terminal"
@@ -32,7 +33,7 @@ logos=no all=no pinned=yes
 work=   # a throwaway folder
 from=   # where the files to install are: the checkout this script is in, or the download in $work
 
-fail() { echo "bloodicons: $*" >&2; exit 1; }
+fail() { echo "bloodskin: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 desktop() {
@@ -157,7 +158,7 @@ unpin() {
             fi
             awk -v name="$name" -v kind="$kind" -v old="$icon" '
                 { print_line = $0 }
-                /^Icon=/ && !done { print "Icon=" name; print "X-Bloodicons-" kind "=" old; done = 1; next }
+                /^Icon=/ && !done { print "Icon=" name; print "X-Bloodskin-" kind "=" old; done = 1; next }
                 { print print_line }' "$file" > "$work/launcher"
             cat "$work/launcher" > "$mine"
             keep_original "$icon" "$name"
@@ -223,36 +224,61 @@ keep_original() {
     echo "$link" >> "$STATE/links"
 }
 
+# Undoes what this script did to launchers, under both names it has had.
 repin() {
-    local file link
+    local file link links
     for file in "$LAUNCHERS"/*.desktop; do
         [ -f "$file" ] || continue
-        if grep -q '^X-Bloodicons-copied=' "$file"; then
+        if grep -Eq "^X-($NAME|$OLD)-copied=" "$file"; then
             rm -f "$file"
-        elif grep -q '^X-Bloodicons-edited=' "$file"; then
-            awk '
+        elif grep -Eq "^X-($NAME|$OLD)-edited=" "$file"; then
+            awk -v mark="^X-($NAME|$OLD)-edited=" '
                 /^Icon=/ && !held { held = $0; next }
-                /^X-Bloodicons-edited=/ { sub(/^X-Bloodicons-edited=/, "Icon="); print; next }
+                $0 ~ mark { sub(mark, "Icon="); print; next }
                 { print }' "$file" > "$work/launcher"
             cat "$work/launcher" > "$file"
         fi
     done
-    if [ -f "$STATE/links" ]; then
-        while IFS= read -r link; do if [ -L "$link" ]; then rm -f "$link"; fi; done < "$STATE/links"
-        rm -f "$STATE/links"
-    fi
+    for links in "$STATE/links" "$DATA/${OLD,,}/links"; do
+        [ -f "$links" ] || continue
+        while IFS= read -r link; do if [ -L "$link" ]; then rm -f "$link"; fi; done < "$links"
+        rm -f "$links"
+    done
+    rmdir "$DATA/${OLD,,}" 2>/dev/null || true
 }
 
 remove_theme() {
-    [ -e "$THEME" ] || return 0
-    grep -qx "Name=$NAME" "$THEME/index.theme" 2>/dev/null || fail "$THEME is not mine, so I left it alone"
-    rm -rf "${THEME:?}"
+    local name
+    for name in "$OLD" "$NAME"; do
+        [ -e "$DATA/icons/$name" ] || continue
+        if grep -qx "Name=$name" "$DATA/icons/$name/index.theme" 2>/dev/null; then
+            rm -rf "${DATA:?}/icons/$name"
+        elif [ "$name" = "$NAME" ]; then
+            fail "$THEME is not mine, so I left it alone"
+        fi
+    done
+}
+
+# The icon theme the desktop uses now.
+icons_now() {
+    local name=
+    case "$(desktop)" in
+        kde) sed -n '/^\[Icons\]/,/^\[/s/^Theme=//p' "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" 2>/dev/null | head -n 1 || true ;;
+        xfce) xfconf-query -c xsettings -p /Net/IconThemeName 2>/dev/null || true ;;
+        *)
+            have gsettings || return 0
+            name="$(gsettings get "$(schema)" icon-theme 2>/dev/null || true)"
+            name="${name#\'}"
+            echo "${name%\'}" ;;
+    esac
 }
 
 install_icons() {
+    local before
     [ "$from" = "$work" ] || cp -R "$from/$NAME" "$work/$NAME"
     sed -i "s/^Inherits=.*/Inherits=$(parents)/" "$work/$NAME/index.theme"
     if [ "$logos" = yes ]; then drop_logos; fi
+    before="$(icons_now)"
     repin
     remove_theme
     mkdir -p "$DATA/icons"
@@ -261,6 +287,7 @@ install_icons() {
     if [ "$pinned" = yes ]; then unpin; fi
     refresh
     echo "icons: installed in $THEME"
+    if [ "$before" = "$OLD" ] && apply_icons; then echo "icons: they replace $OLD, and your desktop now uses them"; fi
 }
 
 apply_icons() {
@@ -277,6 +304,7 @@ apply_icons() {
 }
 
 pick_icons() {
+    if [ "$(icons_now)" = "$NAME" ]; then return; fi
     echo "To use the icons, pick $NAME:"
     case "$(desktop)" in
         kde) echo "  System Settings > Colors & Themes > Icons" ;;
@@ -291,9 +319,9 @@ pick_icons() {
 }
 
 remove_icons() {
-    if have gsettings && [ "$(gsettings get "$(schema)" icon-theme 2>/dev/null)" = "'$NAME'" ]; then
-        gsettings reset "$(schema)" icon-theme || true
-    fi
+    case "$(icons_now)" in
+        "$NAME" | "$OLD") if have gsettings; then gsettings reset "$(schema)" icon-theme 2>/dev/null || true; fi ;;
+    esac
     repin
     remove_theme
     refresh

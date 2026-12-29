@@ -28,9 +28,9 @@ def main():
     cell, icon, top = 150, 104, 190
     im = Image.new("RGB", (cell * 10 + 60, top + len(ROWS) * 158 + 30), "#151314")
     pen = ImageDraw.Draw(im)
-    mark = shot(str(ROOT / "Bloodicons/scalable/apps/blood-blood.svg"), 124)
+    mark = shot(str(ROOT / "Bloodskin/scalable/apps/blood-blood.svg"), 124)
     im.paste(mark, (46, 34), mark)
-    pen.text((192, 28), "BLOODICONS", font=face(92), fill="#dc1f3a")
+    pen.text((192, 28), "BLOODSKIN", font=face(92), fill="#dc1f3a")
     small = face(19)
     for r, (context, row) in enumerate(ROWS):
         items, words = [], row.split(" ")
@@ -41,7 +41,7 @@ def main():
                 items[-1][1] += " " + word
         for c, (name, label) in enumerate(items):
             x, y = 30 + c * cell, top + r * 158
-            art = shot(str(ROOT / f"Bloodicons/scalable/{context}/{name}.svg"), icon)
+            art = shot(str(ROOT / f"Bloodskin/scalable/{context}/{name}.svg"), icon)
             im.paste(art, (x + (cell - icon) // 2, y), art)
             pen.text((x + cell / 2, y + icon + 8), label, font=small, fill="#b9b4ad", anchor="ma")
     (ROOT / "docs").mkdir(exist_ok=True)
