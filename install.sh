@@ -335,7 +335,7 @@ remove_icons() {
 # ---- terminal ---------------------------------------------------------------
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
-COLOURS="$DATA/bloodicons-terminal"
+COLOURS="$DATA/bloodskin-terminal"
 KITTY="${KITTY_CONFIG_DIRECTORY:-$CONFIG/kitty}"
 FLATPAKS="$HOME/.var/app"
 SWITCHED="$STATE/before-terminal"                # what the settings were before: kind, where, key, ours, theirs
@@ -492,18 +492,18 @@ block_add() {
         note=", line break added"
         echo >> "$1"
     fi
-    printf '%s >>> bloodicons%s >>>\n%s\n%s <<< bloodicons <<<\n' "$2" "$note" "$3" "$2" >> "$1"
+    printf '%s >>> bloodskin%s >>>\n%s\n%s <<< bloodskin <<<\n' "$2" "$note" "$3" "$2" >> "$1"
 }
 
-has_block() { [ -f "$1" ] && grep -aq '>>> bloodicons.* >>>$' "$1"; }
+has_block() { [ -f "$1" ] && grep -aq '>>> bloodskin.* >>>$' "$1"; }
 
 block_drop() {
     local first last mark
     has_block "$1" || return 0
-    first="$(grep -an '>>> bloodicons.* >>>$' "$1" | head -n 1 | cut -d : -f 1)"
-    last="$(grep -an '<<< bloodicons <<<$' "$1" | head -n 1 | cut -d : -f 1)"
+    first="$(grep -an '>>> bloodskin.* >>>$' "$1" | head -n 1 | cut -d : -f 1)"
+    last="$(grep -an '<<< bloodskin <<<$' "$1" | head -n 1 | cut -d : -f 1)"
     if [ ! -w "$1" ] || [ "${last:-0}" -le "$first" ]; then
-        echo "I can't take my lines out of $1, please delete the ones marked bloodicons"
+        echo "I can't take my lines out of $1, please delete the ones marked bloodskin"
         return 1
     fi
     mark="$(sed -n "${first}p" "$1")"
@@ -535,7 +535,7 @@ profile_place() {
     esac
 }
 
-# Adds the Bloodicons profile. A new one gets the font, size and so on of the profile in use.
+# Adds the Bloodskin profile. A new one gets the font, size and so on of the profile in use.
 profile_add() {
     local all mine used key value
     all="$(gsettings get "$(profile_list "$1")" list)"

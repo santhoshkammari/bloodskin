@@ -7,7 +7,7 @@ from math import dist
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "terminal"
-NAME = "Bloodicons"
+NAME = "Bloodskin"
 
 BACK, TEXT = "#0a0a0a", "#e8e3dc"
 CURSOR, CURSOR_TEXT = "#f0304c", "#0a0a0a"
