@@ -1,4 +1,4 @@
-"""Draws the mouse cursors and writes them as an Xcursor theme into Bloodicons-cursor/.
+"""Draws the mouse cursors and writes them as an Xcursor theme into Bloodskin-cursor/.
 
     python src/cursor.py            # the theme
     python src/cursor.py --preview  # docs/cursor.png, from the finished theme
@@ -23,7 +23,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-THEME = ROOT / "Bloodicons-cursor"
+THEME = ROOT / "Bloodskin-cursor"
 SIZES = (24, 32, 48, 64, 96)
 
 BLOOD = ((240, 48, 76), (220, 31, 58), (181, 18, 42))   # top, middle, bottom
@@ -598,7 +598,7 @@ def one(entry):
 def build():
     shutil.rmtree(THEME, ignore_errors=True)
     (THEME / "cursors").mkdir(parents=True)
-    about = "[Icon Theme]\nName=Bloodicons-cursor\nComment=Blood red mouse cursors with an off-white rim\n"
+    about = "[Icon Theme]\nName=Bloodskin-cursor\nComment=Blood red mouse cursors with an off-white rim\n"
     (THEME / "index.theme").write_text(about + "Inherits=Adwaita,breeze_cursors,DMZ-White,hicolor\n")
     with Pool(2) as pool:
         names = sum(pool.imap_unordered(one, CURSORS))

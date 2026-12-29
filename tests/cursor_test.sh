@@ -19,9 +19,9 @@ if [ "${1:-}" != inside ]; then
 fi
 box="$BOX"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
-theme="$XDG_DATA_HOME/icons/Bloodicons-cursor" link="$HOME/.icons/Bloodicons-cursor"
+theme="$XDG_DATA_HOME/icons/Bloodskin-cursor" link="$HOME/.icons/Bloodskin-cursor"
 # shellcheck disable=SC2034 # used inside the checks
-state="$XDG_DATA_HOME/bloodicons" dump=
+state="$XDG_DATA_HOME/bloodskin" dump=
 mkdir -p "$HOME" "$box/bin"
 
 ok() { if eval "$1"; then echo "ok   $2"; else echo "FAIL $2"; exit 1; fi; }
@@ -31,7 +31,7 @@ run() { "$here/install.sh" "$@" > "$box/out" 2>&1 || { cat "$box/out"; exit 1; }
 export XDG_CURRENT_DESKTOP=none
 run --only=cursor
 run --only=cursor
-ok 'diff -r --no-dereference "$here/Bloodicons-cursor" "$theme"' "installed twice, whole"
+ok 'diff -r --no-dereference "$here/Bloodskin-cursor" "$theme"' "installed twice, whole"
 ok '[ -z "$(find "$theme" -xtype l)" ]' "no broken links"
 ok '[ "$(readlink "$link")" = "$theme" ]' "the link in .icons points to it"
 ok '[ ! -e "$state" ]' "installing keeps no setting and changes none"
@@ -57,7 +57,7 @@ middle = "crosshair cell move all-scroll not-allowed X_cursor text vertical-text
 frames = 0
 for name in names:
     for size in (24, 32, 48, 64, 96):
-        found = load(name.encode(), b"Bloodicons-cursor", size)
+        found = load(name.encode(), b"Bloodskin-cursor", size)
         assert found, (name, size)
         all_ = found.contents
         moves = os.path.basename(os.path.realpath(f"{sys.argv[1]}/cursors/{name}")) in ("wait", "progress")
@@ -109,7 +109,7 @@ switching() {
     run --only=cursor
     ok "[ \"\$($now)\" = '$previous' ]" "$XDG_CURRENT_DESKTOP: installing does not switch"
     run --apply=cursor
-    ok "[ \"\$($now)\" = Bloodicons-cursor ]" "$XDG_CURRENT_DESKTOP: --apply switches"
+    ok "[ \"\$($now)\" = Bloodskin-cursor ]" "$XDG_CURRENT_DESKTOP: --apply switches"
     run --apply=cursor
     ok '[ "$(cat "$state/before-cursor")" = "'"$previous"'" ]' "$XDG_CURRENT_DESKTOP: a second --apply keeps the first setting"
     run --uninstall=cursor
@@ -196,4 +196,4 @@ ok '[ ! -e "$HOME/xfce-cursor" ]' "XFCE: unset again when nothing was set"
 # ---- a desktop it can't switch ----
 export XDG_CURRENT_DESKTOP=sway
 run --apply=cursor
-ok 'grep -q "To use the cursor, pick Bloodicons-cursor" "$box/out" && [ ! -e "$state" ]' "an unknown desktop gets the steps instead"
+ok 'grep -q "To use the cursor, pick Bloodskin-cursor" "$box/out" && [ ! -e "$state" ]' "an unknown desktop gets the steps instead"
