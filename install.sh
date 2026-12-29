@@ -551,6 +551,114 @@ remove_wallpaper() {
 
 # ---- cursor -----------------------------------------------------------------
 
+CURSOR="$NAME-cursor"
+CURSOR_THEME="$DATA/icons/$CURSOR"
+CURSOR_LINK="$HOME/.icons/$CURSOR"      # KDE's switcher and many X11 programs look only in ~/.icons
+
+cursor_schema() {
+    if [ "$(desktop)" = mate ]; then echo org.mate.peripherals-mouse; else schema; fi
+}
+
+# The cursor theme the desktop uses now.
+cursor_now() {
+    local file name=
+    case "$(desktop)" in
+        kde)
+            for file in "${XDG_CONFIG_HOME:-$HOME/.config}"/{,kdedefaults/}kcminputrc; do
+                [ -f "$file" ] || continue
+                name="$(awk '/^\[/ { mouse = $0 == "[Mouse]" } mouse && sub(/^cursorTheme=/, "") { print; exit }' "$file")"
+                if [ -n "$name" ]; then break; fi
+            done
+            echo "${name:-breeze_cursors}" ;;
+        xfce) xfconf-query -c xsettings -p /Gtk/CursorThemeName 2>/dev/null || true ;;
+        *)
+            name="$(gsettings get "$(cursor_schema)" cursor-theme 2>/dev/null)" || return 0
+            name="${name#\'}"
+            echo "${name%\'}" ;;
+    esac
+}
+
+set_cursor() {
+    case "$(desktop)" in
+        kde) plasma-apply-cursortheme "$1" > /dev/null ;;
+        xfce) xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "$1" ;;
+        *) gsettings set "$(cursor_schema)" cursor-theme "$1" ;;
+    esac
+}
+
+remove_cursor_files() {
+    if [ "$(readlink "$CURSOR_LINK" 2>/dev/null)" = "$CURSOR_THEME" ]; then
+        rm -f "$CURSOR_LINK"
+        rmdir "$HOME/.icons" 2>/dev/null || true
+    fi
+    [ -e "$CURSOR_THEME" ] || return 0
+    grep -qx "Name=$CURSOR" "$CURSOR_THEME/index.theme" 2>/dev/null || fail "$CURSOR_THEME is not mine, so I left it alone"
+    rm -rf "${CURSOR_THEME:?}"
+}
+
+install_cursor() {
+    remove_cursor_files
+    mkdir -p "$DATA/icons" "$HOME/.icons"
+    cp -R "$from/$CURSOR" "$CURSOR_THEME"
+    if [ ! -e "$CURSOR_LINK" ] && [ ! -L "$CURSOR_LINK" ]; then ln -s "$CURSOR_THEME" "$CURSOR_LINK"; fi
+    echo "cursor: installed in $CURSOR_THEME"
+}
+
+apply_cursor() {
+    local before
+    case "$(desktop)" in
+        kde) have plasma-apply-cursortheme || return 1 ;;
+        xfce) have xfconf-query || return 1 ;;
+        lxqt | other) return 1 ;;
+        *) have gsettings || return 1 ;;
+    esac
+    before="$(cursor_now)"
+    set_cursor "$CURSOR" || return 1
+    if [ "$before" != "$CURSOR" ]; then
+        rm -f "$STATE/before-cursor"
+        keep_before cursor "$before"
+    fi
+    echo "cursor: programs that are open now may show the old one until you restart them or log in again"
+}
+
+pick_cursor() {
+    echo "To use the cursor, pick $CURSOR:"
+    case "$(desktop)" in
+        kde) echo "  System Settings > Colors & Themes > Cursors" ;;
+        xfce) echo "  Settings > Mouse and Touchpad > Theme" ;;
+        cinnamon) echo "  System Settings > Themes > Mouse Pointer" ;;
+        mate) echo "  Control Center > Appearance > Customize > Pointer" ;;
+        lxqt) echo "  LXQt settings > Keyboard and Mouse > Cursor" ;;
+        gnome)
+            echo "  GNOME Tweaks > Appearance > Cursor, or run:"
+            echo "  gsettings set org.gnome.desktop.interface cursor-theme $CURSOR" ;;
+        *) echo "  in your desktop's settings, or set XCURSOR_THEME=$CURSOR where your session starts" ;;
+    esac
+    echo "  Programs that are open may need a restart, or log out and in once."
+}
+
+remove_cursor() {
+    local before='' mine=no
+    if [ "$(cursor_now)" = "$CURSOR" ]; then mine=yes; fi
+    before="$(take_before cursor)" || true
+    if [ "$mine" = yes ]; then
+        case "$(desktop)" in
+            kde) set_cursor "${before:-breeze_cursors}" || true ;;
+            xfce)
+                if [ -n "$before" ]; then
+                    set_cursor "$before" || true
+                else
+                    xfconf-query -c xsettings -p /Gtk/CursorThemeName -r || true
+                fi ;;
+            *)
+                gsettings reset "$(cursor_schema)" cursor-theme || true
+                if [ -n "$before" ] && [ "$(cursor_now)" != "$before" ]; then set_cursor "$before" || true; fi ;;
+        esac
+    fi
+    remove_cursor_files
+    echo "cursor: removed"
+}
+
 # ---- terminal ---------------------------------------------------------------
 
 # ---- all parts --------------------------------------------------------------

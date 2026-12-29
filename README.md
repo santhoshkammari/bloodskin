@@ -78,6 +78,32 @@ curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/inst
 - Removing them brings back the wallpaper you had, but not on KDE: there you pick another one yourself.
 - The main shapes stay in view on 16:10, 3:2 and 21:9 screens.
 - `python src/wallpaper.py` draws them again. It needs only numpy and Pillow.
+## Cursor
+
+![The cursors](docs/cursor.png)
+
+A blood red mouse pointer with an off-white rim, so you can see it on dark, light and red. Install it and switch to it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=cursor
+```
+
+`--only=cursor` installs it and switches nothing. `--uninstall=cursor` removes it and puts your old cursor back.
+
+- `--apply` works on GNOME, KDE Plasma, XFCE, Cinnamon and MATE. On other desktops the installer says where to pick **Bloodskin-cursor**.
+- Programs that are open may show the old cursor until you restart them. Log out and in once and it is everywhere. Some Snap and Flatpak apps can't see themes in your home folder and keep their own.
+- 42 cursors that answer to 171 names: all of CSS, the old X11 names and the ones Qt, GTK and Firefox use. Wait is a drop that fills up.
+- Drawn for sizes 24, 32, 48, 64 and 96. The files are in `~/.local/share/icons/Bloodskin-cursor`, with a link in `~/.icons`. `python src/cursor.py` draws them.
+
+The installer leaves the size alone. To change it:
+
+| Desktop | Where |
+|---|---|
+| GNOME, Ubuntu | Settings > Accessibility > Seeing > Cursor Size, or `gsettings set org.gnome.desktop.interface cursor-size 32` |
+| KDE Plasma | System Settings > Colors & Themes > Cursors > Size |
+| XFCE | Settings > Mouse and Touchpad > Theme > Cursor size |
+| Cinnamon | `gsettings set org.cinnamon.desktop.interface cursor-size 32` |
+| MATE | `gsettings set org.mate.peripherals-mouse cursor-size 32` |
 
 ## Change it
 
