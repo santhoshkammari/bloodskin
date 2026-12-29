@@ -1,0 +1,56 @@
+{
+  "manifest_version": 2,
+  "name": "Bloodskin",
+  "version": "1.0",
+  "description": "Near-black, bone and blood red, with a torn-paper blood drop on the new tab page.",
+  "icons": {
+    "128": "icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "bloodskin@santhoshkammari.github.io"
+    }
+  },
+  "theme": {
+    "colors": {
+      "frame": "#0a0a0a",
+      "frame_inactive": "#110d0e",
+      "tab_background_text": "#b9b4ad",
+      "tab_text": "#f4f2ee",
+      "tab_selected": "#2e171d",
+      "tab_line": "#f0304c",
+      "toolbar": "#2e171d",
+      "toolbar_text": "#f4f2ee",
+      "icons": "#f5667b",
+      "icons_attention": "#f0304c",
+      "button_background_hover": "#43212a",
+      "button_background_active": "#5a2733",
+      "toolbar_top_separator": "#0a0a0a",
+      "toolbar_bottom_separator": "#4a1f2a",
+      "toolbar_vertical_separator": "#4a1f2a",
+      "toolbar_field": "#150d0f",
+      "toolbar_field_text": "#f4f2ee",
+      "toolbar_field_border": "#54222f",
+      "toolbar_field_focus": "#1c1214",
+      "toolbar_field_text_focus": "#f4f2ee",
+      "toolbar_field_border_focus": "#f0304c",
+      "toolbar_field_highlight": "#6b1626",
+      "toolbar_field_highlight_text": "#f4f2ee",
+      "popup": "#1c1214",
+      "popup_text": "#f4f2ee",
+      "popup_border": "#4a1f2a",
+      "popup_highlight": "#6b1626",
+      "popup_highlight_text": "#f4f2ee",
+      "sidebar": "#130d0e",
+      "sidebar_text": "#f4f2ee",
+      "sidebar_border": "#4a1f2a",
+      "ntp_background": "#0a0a0a",
+      "ntp_card_background": "#1f1417",
+      "ntp_text": "#f4f2ee"
+    },
+    "properties": {
+      "color_scheme": "dark",
+      "content_color_scheme": "dark"
+    }
+  }
+}

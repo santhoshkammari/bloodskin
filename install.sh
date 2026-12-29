@@ -30,7 +30,7 @@ SYSTEM_LAUNCHERS="${BLOODSKIN_SYSTEM_LAUNCHERS:-/var/lib/snapd/desktop/applicati
 FLATPAK_LAUNCHERS="${BLOODSKIN_FLATPAK_LAUNCHERS:-/var/lib/flatpak/exports/share/applications:$DATA/flatpak/exports/share/applications}"
 
 # A part NAME is the functions install_NAME, apply_NAME, pick_NAME and remove_NAME below.
-PARTS="icons wallpaper cursor terminal"
+PARTS="icons wallpaper cursor terminal browser"
 
 logos=no all=no pinned=yes
 work=   # a throwaway folder
@@ -822,13 +822,16 @@ block_add() {
     printf '%s >>> bloodskin%s >>>\n%s\n%s <<< bloodskin <<<\n' "$2" "$note" "$3" "$2" >> "$1"
 }
 
-has_block() { [ -f "$1" ] && grep -aq '>>> bloodskin.* >>>$' "$1"; }
+# In CSS a mark is a comment, so it ends in */
+FIRST_MARK='>>> bloodskin.* >>>( \*/)?$'
+LAST_MARK='<<< bloodskin <<<( \*/)?$'
+has_block() { [ -f "$1" ] && grep -Eaq "$FIRST_MARK" "$1"; }
 
 block_drop() {
     local first last mark
     has_block "$1" || return 0
-    first="$(grep -an '>>> bloodskin.* >>>$' "$1" | head -n 1 | cut -d : -f 1)"
-    last="$(grep -an '<<< bloodskin <<<$' "$1" | head -n 1 | cut -d : -f 1)"
+    first="$(grep -Ean "$FIRST_MARK" "$1" | head -n 1 | cut -d : -f 1)"
+    last="$(grep -Ean "$LAST_MARK" "$1" | head -n 1 | cut -d : -f 1)"
     if [ ! -w "$1" ] || [ "${last:-0}" -le "$first" ]; then
         echo "I can't take my lines out of $1, please delete the ones marked bloodskin"
         return 1
@@ -1160,6 +1163,193 @@ remove_terminal() {
     echo "terminal: removed"
 }
 
+# ---- browser ----------------------------------------------------------------
+
+BROWSER="$DATA/bloodskin-browser"
+# Chrome from Snap can't read hidden folders, and file windows hide them, so its theme goes where you can see it.
+CHROME_THEME="$HOME/Bloodskin-chrome"
+STYLED="$STATE/browser-profiles"                 # the Firefox profiles that were switched
+STYLES_PREF=toolkit.legacyUserProfileCustomizations.stylesheets
+
+# Where each kind of Firefox keeps its profiles: name, tab, folder. Firefox 147 and later use ~/.config for new ones.
+firefoxes() {
+    local name folder
+    while IFS='|' read -r name folder; do
+        if [ -f "$folder/profiles.ini" ]; then printf '%s\t%s\n' "$name" "$folder"; fi
+    done << END
+Firefox|$HOME/.mozilla/firefox
+Firefox|$CONFIG/mozilla/firefox
+Firefox (Snap)|$HOME/snap/firefox/common/.mozilla/firefox
+Firefox (Snap)|$HOME/snap/firefox/common/.config/mozilla/firefox
+Firefox (Flatpak)|$FLATPAKS/org.mozilla.firefox/.mozilla/firefox
+Firefox (Flatpak)|$FLATPAKS/org.mozilla.firefox/config/mozilla/firefox
+LibreWolf|$HOME/.librewolf
+LibreWolf|$CONFIG/librewolf/librewolf
+LibreWolf (Flatpak)|$FLATPAKS/io.gitlab.librewolf-community/.librewolf
+END
+}
+
+# The profiles in a folder of firefoxes: firefox_profiles FOLDER [all]
+# Each installed Firefox names the one it opens in an [Install...] section. Default=1 is what versions before 67 went by.
+firefox_profiles() {
+    local path
+    { cat "$1/profiles.ini" <(echo; echo '[Installs]') "$1/installs.ini" 2>/dev/null || true; } | tr -d '\r' | awk -F '=' -v all="${2:-}" '
+        /^\[/ { if ($0 == "[Installs]") rest = 1; kind = rest || /^\[Install/ ? "install" : /^\[Profile/ ? "profile" : ""; next }
+        { value = substr($0, length($1) + 2) }
+        kind == "install" && $1 == "Default" { opened[++n] = value }
+        kind == "profile" && $1 == "Path" { path[++m] = value }
+        kind == "profile" && $1 == "Default" && value == 1 { old = m }
+        END {
+            for (i = 1; i <= n; i++) print opened[i]
+            if (all) for (i = 1; i <= m; i++) print path[i]
+            else if (!n && m) print path[old ? old : 1]
+        }' | awk '!seen[$0]++' | while IFS= read -r path; do
+            case "$path" in /*) ;; *) path="$1/$path" ;; esac
+            if [ -d "$path" ]; then printf '%s\n' "$path"; fi
+        done
+}
+
+# The browsers here that take a Chrome theme, one per line.
+chromes() {
+    if have google-chrome || have google-chrome-stable || [ -d "$FLATPAKS/com.google.Chrome" ]; then echo "Google Chrome"; fi
+    if have chromium || have chromium-browser || [ -d "$HOME/snap/chromium" ] || [ -d "$FLATPAKS/org.chromium.Chromium" ]; then echo Chromium; fi
+    if have brave-browser || have brave || [ -d "$HOME/snap/brave" ] || [ -d "$FLATPAKS/com.brave.Browser" ]; then echo Brave; fi
+    if have microsoft-edge || have microsoft-edge-stable || [ -d "$FLATPAKS/com.microsoft.Edge" ]; then echo "Microsoft Edge"; fi
+}
+
+is_our_theme() { grep -qs '"name": "Bloodskin"' "$1/manifest.json"; }
+
+chrome_folder() { if is_our_theme "$CHROME_THEME"; then echo "$CHROME_THEME"; else echo "$BROWSER/chrome"; fi; }
+
+# Like block_add, but at the top, because in CSS an @import only counts before all other rules. The rules below it win.
+block_top() {
+    local note='' skip=0
+    block_drop "$1" || return 1
+    if [ ! -e "$1" ]; then
+        if [ -L "$1" ]; then return 1; fi
+        mkdir -p "$(dirname "$1")"
+        : > "$1"
+        note=", new file"
+    elif [ ! -w "$1" ] || [ ! -f "$1" ]; then
+        return 1
+    elif head -n 1 "$1" | grep -aq '^@charset ' && [ "$(wc -l < "$1")" -gt 0 ]; then
+        skip=1   # this one has to stay the very first
+    fi
+    {
+        head -n "$skip" "$1"
+        printf '/* >>> bloodskin%s >>> */\n%s\n/* <<< bloodskin <<< */\n' "$note" "$2"
+        tail -n "+$((skip + 1))" "$1"
+    } > "$work/styles"
+    cat "$work/styles" > "$1"
+}
+
+style_files() {
+    mkdir -p "$1/chrome/bloodskin" && cp "$from/browser/firefox/userChrome.css" "$from/browser/firefox/userContent.css" "$1/chrome/bloodskin/"
+}
+
+# The styles are copied into the profile, because Firefox from Snap or Flatpak can't read ~/.local/share.
+style_firefox() {
+    if [ -w "$1" ] && style_files "$1" 2>/dev/null \
+        && block_top "$1/chrome/userChrome.css" '@import url("bloodskin/userChrome.css");' \
+        && block_top "$1/chrome/userContent.css" '@import url("bloodskin/userContent.css");' \
+        && block_add "$1/user.js" '//' "user_pref(\"$STYLES_PREF\", true);"; then
+        mkdir -p "$STATE"
+        if ! grep -qsxF -- "$1" "$STYLED"; then printf '%s\n' "$1" >> "$STYLED"; fi
+        return
+    fi
+    unstyle_firefox "$1"
+    return 1
+}
+
+unstyle_firefox() {
+    local file
+    for file in "$1/chrome/userChrome.css" "$1/chrome/userContent.css" "$1/user.js"; do block_drop "$file" || true; done
+    rm -f "$1/chrome/bloodskin/userChrome.css" "$1/chrome/bloodskin/userContent.css"
+    tidy "$1/chrome/bloodskin" "$1/chrome"
+    mkdir -p "$1"
+}
+
+is_styled() { [ -d "$1/chrome/bloodskin" ] || has_block "$1/user.js"; }
+
+install_browser() {
+    local folder name place
+    rm -rf "${BROWSER:?}"
+    mkdir -p "$BROWSER"
+    cp -R "$from/browser/firefox" "$BROWSER/firefox"
+    folder="$BROWSER/chrome"
+    if is_our_theme "$CHROME_THEME" || { [ -n "$(chromes)" ] && [ ! -e "$CHROME_THEME" ]; }; then folder="$CHROME_THEME"; fi
+    mkdir -p "$folder"
+    cp -R "$from/browser/chrome/." "$folder/"
+    rm -f "$folder/Cached Theme.pak"   # Chrome packs the theme into this, and packs it again when it is gone
+    while IFS=$'\t' read -r name place <&3; do
+        while IFS= read -r folder <&4; do
+            if is_styled "$folder"; then style_files "$folder"; fi
+        done 4< <(firefox_profiles "$place" all)
+    done 3< <(firefoxes)
+    echo "browser: installed in $BROWSER, with the Chrome theme in $(chrome_folder)"
+}
+
+apply_browser() {
+    local name place folder switched=''
+    while IFS=$'\t' read -r name place <&3; do
+        while IFS= read -r folder <&4; do
+            if style_firefox "$folder"; then
+                switched+="$name"$'\n'
+            else
+                echo "$name: I could not change the styles in $folder"
+            fi
+        done 4< <(firefox_profiles "$place")
+    done 3< <(firefoxes)
+    [ -n "$switched" ] || return 1
+    echo "browser: switched $(printf %s "$switched" | sort -u | listed). Close all its windows and start it again to see it"
+    if [ -n "$(chromes)" ]; then echo; chrome_steps; fi
+}
+
+chrome_steps() {
+    local id
+    echo "$(chromes | listed): only you can switch a theme on here. Do this once in each:"
+    echo "  1. Type chrome://extensions in the address bar and press Enter"
+    echo "  2. Turn on Developer mode, at the top right"
+    echo "  3. Click Load unpacked, press Ctrl+L, type this folder and open it:"
+    echo "     $(chrome_folder)"
+    echo "  4. Turn Developer mode off again if you like. Leave the folder where it is"
+    for id in com.google.Chrome org.chromium.Chromium com.brave.Browser com.microsoft.Edge; do
+        if [ -d "$FLATPAKS/$id" ]; then
+            echo "  From Flatpak, let it see the folder first: flatpak override --user --filesystem=\"$(chrome_folder)\":ro $id"
+        fi
+    done
+}
+
+pick_browser() {
+    if [ -n "$(firefoxes)" ]; then echo "To use the theme in Firefox, install with --apply=browser"; fi
+    if [ -n "$(chromes)" ]; then chrome_steps; fi
+    if [ -z "$(firefoxes)$(chromes)" ]; then
+        echo "I found no Firefox profile and no Chrome. Start your browser once, then run this again with --apply=browser"
+    fi
+}
+
+remove_browser() {
+    local name place folder styled=no
+    { while IFS=$'\t' read -r name place <&3; do firefox_profiles "$place" all; done 3< <(firefoxes); } > "$work/profiles"
+    if [ -f "$STYLED" ]; then cat "$STYLED" >> "$work/profiles"; fi
+    while IFS= read -r folder <&3; do
+        if [ -d "$folder" ] && is_styled "$folder"; then
+            unstyle_firefox "$folder"
+            styled=yes
+        fi
+    done 3< "$work/profiles"
+    if [ "$styled" = yes ]; then
+        echo "Firefox has its own look again after a restart. It keeps the setting $STYLES_PREF on, which does nothing without style files. Reset it in about:config if you like"
+    fi
+    if [ -n "$(chromes)" ] && [ -d "$(chrome_folder)" ]; then
+        echo "$(chromes | listed): if the theme is on there, go to Settings > Appearance > Theme > Reset to default"
+    fi
+    if is_our_theme "$CHROME_THEME"; then rm -rf "${CHROME_THEME:?}"; fi
+    rm -rf "${BROWSER:?}"
+    rm -f "$STYLED"
+    echo "browser: removed"
+}
+
 # ---- all parts --------------------------------------------------------------
 
 # The parts this version has, in order.
@@ -1209,7 +1399,8 @@ main() {
     fetch
     for part in ${only:-$(known)}; do "install_$part"; done
     for part in $apply; do
-        if "apply_$part"; then echo "$part: your desktop now uses it"; else echo; "pick_$part"; fi
+        if ! "apply_$part"; then echo; "pick_$part"
+        elif [ "$part" != browser ]; then echo "$part: your desktop now uses it"; fi
     done
     for part in ${only:-$(known)}; do
         if ! grep -qxF -- "$part" <<< "$apply"; then echo; "pick_$part"; fi

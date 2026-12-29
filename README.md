@@ -136,6 +136,58 @@ For any other terminal, `sh ~/.local/share/bloodskin-terminal/escapes.sh` colour
 
 A config that already sets its own colours in a way that would clash is left alone, and the installer says so. The colours are in `src/terminal.py`, which writes the files in `terminal/`.
 
+## Browser
+
+![The Firefox and Chrome themes](docs/browser.png)
+
+This is a drawing made from the themes' real colours and pictures, not a screenshot. Your browser's own layout can look a little different.
+
+### Firefox
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --apply=browser
+```
+
+Then close all Firefox windows and start it again.
+
+- It stays after a restart and after Firefox updates.
+- Firefox only takes themes that Mozilla has signed, so this uses Firefox's own way for personal styles: `userChrome.css` and `userContent.css` in your profile, and one setting in `user.js`. Your own lines in those files stay, and win over these.
+- It covers tabs, toolbar, address bar, menus, sidebar and the new tab page. It is written for Firefox 153 and later. Mozilla sometimes renames a colour, and then that spot goes back to Firefox's own look until this theme is updated.
+- It switches the profile that Firefox opens by default. Snap, Flatpak and LibreWolf are covered too.
+
+### Chrome, Chromium, Brave, Edge
+
+A script can't switch these. Install first:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --only=browser
+```
+
+Then, once in each browser:
+
+1. Type `chrome://extensions` in the address bar and press Enter.
+2. Turn on **Developer mode**, at the top right.
+3. Click **Load unpacked**, press Ctrl+L, type the folder that the installer printed, and open it. That is `Bloodskin-chrome` in your home folder.
+4. Turn Developer mode off again if you like.
+
+- It stays after a restart and after updates, as long as the folder stays where it is.
+- It covers tabs, toolbar, bookmarks, address bar and the new tab page. A Chrome theme can't colour menus. Brave and Edge may use only some of the colours.
+- Vivaldi and Opera have their own kind of themes and can't use this one.
+
+### Update and remove
+
+Run the same line again to update, then restart the browser.
+
+To remove it, first go to Settings > Appearance > Theme > **Reset to default** in Chrome, then:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/santhoshkammari/bloodskin/main/install.sh | bash -s -- --uninstall=browser
+```
+
+This puts your Firefox files back as they were.
+
+**One-click install** would need the stores: a Chrome Web Store developer account with a one-time fee, and a Mozilla add-ons account to have the Firefox theme signed. Both themes are ready for that in `browser/`. `python src/browser.py` makes them and needs numpy and Pillow.
+
 ## Change it
 
 The icons are drawn by code in `src/`. One line in `src/apps.py` is one app, and `src/names.txt` says which icon names it answers to.
