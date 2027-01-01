@@ -1,5 +1,8 @@
 # Bloodskin
 
+<a href="https://github.com/santhoshkammari/bloodskin/stargazers"><img src="https://img.shields.io/github/stars/santhoshkammari/bloodskin?style=flat" alt="Stars"></a>
+<a href="https://hits.sh/github.com/santhoshkammari/bloodskin/"><img src="https://hits.sh/github.com/santhoshkammari/bloodskin.svg?label=visits&color=dc1f3a" alt="Visits"></a>
+
 A skin for your Linux desktop in the look of the [Blood](https://blood-lang.org) programming language: near-black, blood red, off-white, torn stamp edges, and a few drips.
 
 ![The icons](docs/preview.png)
